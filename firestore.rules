@@ -1,0 +1,39 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Teachers collection rules
+    match /teachers/{document=**} {
+      allow read, write: if true;
+    }
+
+    // Students collection rules
+    match /students/{document=**} {
+      allow read, write: if true;
+    }
+
+    // Subjects collection rules
+    match /subjects/{document=**} {
+      allow read, write: if true;
+    }
+
+    // Timetable collection rules
+    match /timetable/{document=**} {
+      allow read, write: if true;
+    }
+
+    // Announcements collection rules
+    match /announcements/{document=**} {
+      allow read, write: if true;
+    }
+
+    // Branches collection rules
+    match /branches/{document=**} {
+      allow read, write: if true;
+    }
+
+    // Attendance collection rules
+    match /attendance/{document=**} {
+      allow read, write: if true;
+    }
+  }
+}
