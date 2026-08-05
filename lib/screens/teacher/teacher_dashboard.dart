@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
+import 'package:demo_app/auth/auth_scope.dart';
 import 'package:demo_app/theme/app_colors.dart';
-import 'package:demo_app/screens/role_selection_screen.dart';
 import 'package:demo_app/screens/teacher/teacher_attendence_history_screen.dart';
 import 'package:demo_app/screens/teacher/teacher_attendence_screen.dart';
 import 'package:demo_app/screens/teacher/teacher_announcement_screen.dart';
@@ -22,14 +22,15 @@ class TeacherDashboard extends StatelessWidget {
     required this.teacherName,
   });
 
-  void _logout(BuildContext context) {
-    Navigator.pushAndRemoveUntil(
-      context,
-      MaterialPageRoute(
-        builder: (_) => const RoleSelectionScreen(),
-      ),
-      (route) => false,
-    );
+  Future<void> _logout(BuildContext context) async {
+    try {
+      await AuthScope.of(context).signOut();
+    } catch (_) {
+      if (!context.mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Unable to sign out. Please try again.')),
+      );
+    }
   }
 
   @override
@@ -69,13 +70,13 @@ class TeacherDashboard extends StatelessWidget {
               builder: (context, subjectSnapshot) {
                 final subjectCount = subjectSnapshot.data?.length ?? 0;
 
-                  return FutureBuilder<int>(
-                    // Temporarily set to 0 as history query is being refactored
-                    future: Future.value(0),
-                    builder: (context, attendanceSnapshot) {
-                      final attendanceCount = attendanceSnapshot.data ?? 0;
+                return FutureBuilder<int>(
+                  // Temporarily set to 0 as history query is being refactored
+                  future: Future.value(0),
+                  builder: (context, attendanceSnapshot) {
+                    final attendanceCount = attendanceSnapshot.data ?? 0;
 
-                      return StreamBuilder(
+                    return StreamBuilder(
                       stream: announcementService.getAnnouncements(),
                       builder: (context, announcementSnapshot) {
                         final announcementCount =
@@ -95,14 +96,14 @@ class TeacherDashboard extends StatelessWidget {
                                   const SizedBox(height: 12),
                                   LayoutBuilder(
                                     builder: (context, constraints) {
-                                      final isSmall = constraints.maxWidth < 800;
+                                      final isSmall =
+                                          constraints.maxWidth < 800;
 
                                       return GridView.count(
                                         crossAxisCount: isSmall ? 2 : 4,
                                         crossAxisSpacing: 14,
                                         mainAxisSpacing: 14,
-                                        childAspectRatio:
-                                            isSmall ? 1.35 : 1.55,
+                                        childAspectRatio: isSmall ? 1.35 : 1.55,
                                         shrinkWrap: true,
                                         physics:
                                             const NeverScrollableScrollPhysics(),
@@ -140,14 +141,14 @@ class TeacherDashboard extends StatelessWidget {
                                   const SizedBox(height: 12),
                                   LayoutBuilder(
                                     builder: (context, constraints) {
-                                      final isSmall = constraints.maxWidth < 900;
+                                      final isSmall =
+                                          constraints.maxWidth < 900;
 
                                       return GridView.count(
                                         crossAxisCount: isSmall ? 2 : 3,
                                         crossAxisSpacing: 14,
                                         mainAxisSpacing: 14,
-                                        childAspectRatio:
-                                            isSmall ? 1.18 : 1.45,
+                                        childAspectRatio: isSmall ? 1.18 : 1.45,
                                         shrinkWrap: true,
                                         physics:
                                             const NeverScrollableScrollPhysics(),
@@ -164,9 +165,10 @@ class TeacherDashboard extends StatelessWidget {
                                                 MaterialPageRoute(
                                                   builder: (_) =>
                                                       TeacherTimetableScreen(
-                                                    teacherId: teacherId,
-                                                    teacherName: teacherName,
-                                                  ),
+                                                        teacherId: teacherId,
+                                                        teacherName:
+                                                            teacherName,
+                                                      ),
                                                 ),
                                               );
                                             },
@@ -183,9 +185,10 @@ class TeacherDashboard extends StatelessWidget {
                                                 MaterialPageRoute(
                                                   builder: (_) =>
                                                       TeacherAttendenceScreen(
-                                                    teacherId: teacherId,
-                                                    teacherName: teacherName,
-                                                  ),
+                                                        teacherId: teacherId,
+                                                        teacherName:
+                                                            teacherName,
+                                                      ),
                                                 ),
                                               );
                                             },
@@ -202,9 +205,10 @@ class TeacherDashboard extends StatelessWidget {
                                                 MaterialPageRoute(
                                                   builder: (_) =>
                                                       TeacherAttendenceHistoryScreen(
-                                                    teacherId: teacherId,
-                                                    teacherName: teacherName,
-                                                  ),
+                                                        teacherId: teacherId,
+                                                        teacherName:
+                                                            teacherName,
+                                                      ),
                                                 ),
                                               );
                                             },
@@ -221,9 +225,10 @@ class TeacherDashboard extends StatelessWidget {
                                                 MaterialPageRoute(
                                                   builder: (_) =>
                                                       TeacherStudentsScreen(
-                                                    teacherId: teacherId,
-                                                    teacherName: teacherName,
-                                                  ),
+                                                        teacherId: teacherId,
+                                                        teacherName:
+                                                            teacherName,
+                                                      ),
                                                 ),
                                               );
                                             },
@@ -240,9 +245,10 @@ class TeacherDashboard extends StatelessWidget {
                                                 MaterialPageRoute(
                                                   builder: (_) =>
                                                       TeacherSubjectsScreen(
-                                                    teacherId: teacherId,
-                                                    teacherName: teacherName,
-                                                  ),
+                                                        teacherId: teacherId,
+                                                        teacherName:
+                                                            teacherName,
+                                                      ),
                                                 ),
                                               );
                                             },
@@ -259,9 +265,10 @@ class TeacherDashboard extends StatelessWidget {
                                                 MaterialPageRoute(
                                                   builder: (_) =>
                                                       TeacherAnnouncementScreen(
-                                                    teacherId: teacherId,
-                                                    teacherName: teacherName,
-                                                  ),
+                                                        teacherId: teacherId,
+                                                        teacherName:
+                                                            teacherName,
+                                                      ),
                                                 ),
                                               );
                                             },
@@ -320,10 +327,7 @@ class TeacherDashboard extends StatelessWidget {
               children: [
                 const Text(
                   'Welcome Back',
-                  style: TextStyle(
-                    color: Colors.white70,
-                    fontSize: 14,
-                  ),
+                  style: TextStyle(color: Colors.white70, fontSize: 14),
                 ),
                 const SizedBox(height: 4),
                 Text(
@@ -337,10 +341,7 @@ class TeacherDashboard extends StatelessWidget {
                 const SizedBox(height: 6),
                 Text(
                   'Teacher ID: $teacherId',
-                  style: const TextStyle(
-                    color: Colors.white70,
-                    fontSize: 13.5,
-                  ),
+                  style: const TextStyle(color: Colors.white70, fontSize: 13.5),
                 ),
               ],
             ),
@@ -353,10 +354,7 @@ class TeacherDashboard extends StatelessWidget {
   Widget _buildSectionTitle(String title) {
     return Text(
       title,
-      style: const TextStyle(
-        fontSize: 20,
-        fontWeight: FontWeight.w800,
-      ),
+      style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w800),
     );
   }
 
@@ -390,18 +388,12 @@ class TeacherDashboard extends StatelessWidget {
           const Spacer(),
           Text(
             value,
-            style: const TextStyle(
-              fontSize: 28,
-              fontWeight: FontWeight.w800,
-            ),
+            style: const TextStyle(fontSize: 28, fontWeight: FontWeight.w800),
           ),
           const SizedBox(height: 4),
           Text(
             title,
-            style: const TextStyle(
-              fontSize: 13.5,
-              color: Colors.black54,
-            ),
+            style: const TextStyle(fontSize: 13.5, color: Colors.black54),
           ),
         ],
       ),
@@ -442,20 +434,14 @@ class TeacherDashboard extends StatelessWidget {
             const Spacer(),
             Text(
               title,
-              style: const TextStyle(
-                fontSize: 17,
-                fontWeight: FontWeight.w700,
-              ),
+              style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w700),
             ),
             const SizedBox(height: 6),
             Text(
               subtitle,
               maxLines: 3,
               overflow: TextOverflow.ellipsis,
-              style: const TextStyle(
-                fontSize: 13.2,
-                color: Colors.black54,
-              ),
+              style: const TextStyle(fontSize: 13.2, color: Colors.black54),
             ),
           ],
         ),

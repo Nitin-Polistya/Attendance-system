@@ -1,7 +1,7 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:demo_app/auth/auth_scope.dart';
 import 'package:demo_app/models/student_model.dart';
 import 'package:demo_app/models/branch_model.dart';
-import 'package:demo_app/screens/role_selection_screen.dart';
 import 'package:demo_app/screens/student/student_announcements_screen.dart';
 import 'package:demo_app/screens/student/student_attendance_screen.dart';
 import 'package:demo_app/screens/student/student_profile_screen.dart';
@@ -15,10 +15,7 @@ import 'package:flutter/material.dart';
 class StudentDashboard extends StatefulWidget {
   final StudentModel student;
 
-  const StudentDashboard({
-    super.key,
-    required this.student,
-  });
+  const StudentDashboard({super.key, required this.student});
 
   @override
   State<StudentDashboard> createState() => _StudentDashboardState();
@@ -45,18 +42,28 @@ class _StudentDashboardState extends State<StudentDashboard> {
   }
 
   String _getBranchName(String branchId) {
-    final branch = _branches.firstWhere((b) => b.id == branchId, orElse: () => BranchModel(id: '', branchName: branchId, branchCode: '', isActive: false, displayOrder: 0));
+    final branch = _branches.firstWhere(
+      (b) => b.id == branchId,
+      orElse: () => BranchModel(
+        id: '',
+        branchName: branchId,
+        branchCode: '',
+        isActive: false,
+        displayOrder: 0,
+      ),
+    );
     return branch.branchName;
   }
 
-  void _logout(BuildContext context) {
-    Navigator.pushAndRemoveUntil(
-      context,
-      MaterialPageRoute(
-        builder: (_) => const RoleSelectionScreen(),
-      ),
-      (route) => false,
-    );
+  Future<void> _logout(BuildContext context) async {
+    try {
+      await AuthScope.of(context).signOut();
+    } catch (_) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Unable to sign out. Please try again.')),
+      );
+    }
   }
 
   double _calculateOverallAttendance(
@@ -64,7 +71,8 @@ class _StudentDashboardState extends State<StudentDashboard> {
   ) {
     final relevantDocs = docs.where((doc) {
       final data = doc.data();
-      final attendanceList = (data['studentAttendance'] as List<dynamic>?)
+      final attendanceList =
+          (data['studentAttendance'] as List<dynamic>?)
               ?.map((e) => Map<String, dynamic>.from(e as Map))
               .toList() ??
           [];
@@ -75,11 +83,15 @@ class _StudentDashboardState extends State<StudentDashboard> {
 
     final presentCount = relevantDocs.where((doc) {
       final data = doc.data();
-      final attendanceList = (data['studentAttendance'] as List<dynamic>?)
+      final attendanceList =
+          (data['studentAttendance'] as List<dynamic>?)
               ?.map((e) => Map<String, dynamic>.from(e as Map))
               .toList() ??
           [];
-      final entry = attendanceList.firstWhere((e) => e['studentId'] == widget.student.rollNo, orElse: () => <String, dynamic>{});
+      final entry = attendanceList.firstWhere(
+        (e) => e['studentId'] == widget.student.rollNo,
+        orElse: () => <String, dynamic>{},
+      );
       return entry['isPresent'] == true;
     }).length;
 
@@ -91,7 +103,8 @@ class _StudentDashboardState extends State<StudentDashboard> {
   ) {
     final relevantDocs = docs.where((doc) {
       final data = doc.data();
-      final attendanceList = (data['studentAttendance'] as List<dynamic>?)
+      final attendanceList =
+          (data['studentAttendance'] as List<dynamic>?)
               ?.map((e) => Map<String, dynamic>.from(e as Map))
               .toList() ??
           [];
@@ -102,11 +115,15 @@ class _StudentDashboardState extends State<StudentDashboard> {
 
     final present = relevantDocs.where((doc) {
       final data = doc.data();
-      final attendanceList = (data['studentAttendance'] as List<dynamic>?)
+      final attendanceList =
+          (data['studentAttendance'] as List<dynamic>?)
               ?.map((e) => Map<String, dynamic>.from(e as Map))
               .toList() ??
           [];
-      final entry = attendanceList.firstWhere((e) => e['studentId'] == widget.student.rollNo, orElse: () => <String, dynamic>{});
+      final entry = attendanceList.firstWhere(
+        (e) => e['studentId'] == widget.student.rollNo,
+        orElse: () => <String, dynamic>{},
+      );
       return entry['isPresent'] == true;
     }).length;
 
@@ -129,17 +146,21 @@ class _StudentDashboardState extends State<StudentDashboard> {
 
       if (data['isActive'] == false) continue;
 
-      final audienceType = (data['audienceType'] ?? '').toString().toLowerCase();
+      final audienceType = (data['audienceType'] ?? '')
+          .toString()
+          .toLowerCase();
       final allBranches = data['allBranches'] == true;
       final allSemesters = data['allSemesters'] == true;
 
-      final targetBranches =
-          List<String>.from(data['targetBranches'] ?? const []);
+      final targetBranches = List<String>.from(
+        data['targetBranches'] ?? const [],
+      );
       final targetSemestersRaw = List<dynamic>.from(
         data['targetSemesters'] ?? const [],
       );
-      final targetSemesters =
-          targetSemestersRaw.map((e) => e.toString()).toList();
+      final targetSemesters = targetSemestersRaw
+          .map((e) => e.toString())
+          .toList();
 
       final matchesAudience =
           audienceType == 'students' ||
@@ -191,15 +212,16 @@ class _StudentDashboardState extends State<StudentDashboard> {
               .where('branchId', isEqualTo: widget.student.branchId)
               .where(
                 'semester',
-                isEqualTo: int.tryParse(widget.student.semester.toString()) ?? 0,
+                isEqualTo:
+                    int.tryParse(widget.student.semester.toString()) ?? 0,
               )
               .snapshots(),
           builder: (context, attendanceSnapshot) {
             final attendanceDocs = attendanceSnapshot.data?.docs ?? [];
-            final overallAttendance =
-                _calculateOverallAttendance(attendanceDocs);
-            final neededLectures =
-                _lecturesNeededFor75(attendanceDocs);
+            final overallAttendance = _calculateOverallAttendance(
+              attendanceDocs,
+            );
+            final neededLectures = _lecturesNeededFor75(attendanceDocs);
 
             return StreamBuilder<List<dynamic>>(
               stream: timetableService.getClassTimetable(
@@ -212,9 +234,11 @@ class _StudentDashboardState extends State<StudentDashboard> {
                 return StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
                   stream: announcementService.getAnnouncements(),
                   builder: (context, announcementSnapshot) {
-                    final announcementDocs = announcementSnapshot.data?.docs ?? [];
-                    final announcementCount =
-                        _countMatchingAnnouncements(announcementDocs);
+                    final announcementDocs =
+                        announcementSnapshot.data?.docs ?? [];
+                    final announcementCount = _countMatchingAnnouncements(
+                      announcementDocs,
+                    );
 
                     return SingleChildScrollView(
                       padding: const EdgeInsets.all(18),
@@ -308,8 +332,8 @@ class _StudentDashboardState extends State<StudentDashboard> {
                                             MaterialPageRoute(
                                               builder: (_) =>
                                                   StudentAttendanceScreen(
-                                                student: widget.student,
-                                              ),
+                                                    student: widget.student,
+                                                  ),
                                             ),
                                           );
                                         },
@@ -325,8 +349,8 @@ class _StudentDashboardState extends State<StudentDashboard> {
                                             MaterialPageRoute(
                                               builder: (_) =>
                                                   StudentTimetableScreen(
-                                                student: widget.student,
-                                              ),
+                                                    student: widget.student,
+                                                  ),
                                             ),
                                           );
                                         },
@@ -343,8 +367,8 @@ class _StudentDashboardState extends State<StudentDashboard> {
                                             MaterialPageRoute(
                                               builder: (_) =>
                                                   StudentAnnouncementsScreen(
-                                                student: widget.student,
-                                              ),
+                                                    student: widget.student,
+                                                  ),
                                             ),
                                           );
                                         },
@@ -358,9 +382,10 @@ class _StudentDashboardState extends State<StudentDashboard> {
                                           Navigator.push(
                                             context,
                                             MaterialPageRoute(
-                                              builder: (_) => StudentProfileScreen(
-                                                student: widget.student,
-                                              ),
+                                              builder: (_) =>
+                                                  StudentProfileScreen(
+                                                    student: widget.student,
+                                                  ),
                                             ),
                                           );
                                         },

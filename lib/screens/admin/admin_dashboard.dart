@@ -1,11 +1,11 @@
 import 'package:demo_app/models/dashboard_stats_model.dart';
+import 'package:demo_app/auth/auth_scope.dart';
 import 'package:demo_app/screens/admin/announcements_screen.dart';
 import 'package:demo_app/screens/admin/manage_branches_screen.dart';
 import 'package:demo_app/screens/admin/manage_students_screen.dart';
 import 'package:demo_app/screens/admin/manage_subjects_screen.dart';
 import 'package:demo_app/screens/admin/manage_teachers_screen.dart';
 import 'package:demo_app/screens/admin/manage_timetable_screen.dart';
-import 'package:demo_app/screens/role_selection_screen.dart';
 import 'package:demo_app/services/admin_dashboard_service.dart';
 import 'package:demo_app/theme/app_colors.dart';
 import 'package:flutter/material.dart';
@@ -26,34 +26,13 @@ class _AdminDashboardState extends State<AdminDashboard> {
   late Future<List<Map<String, dynamic>>> _recentActivityFuture;
 
   final List<_AdminMenuItem> menuItems = const [
-    _AdminMenuItem(
-      title: 'Dashboard',
-      icon: Icons.dashboard,
-    ),
-    _AdminMenuItem(
-      title: 'Announcements',
-      icon: Icons.campaign,
-    ),
-    _AdminMenuItem(
-      title: 'Manage Teachers',
-      icon: Icons.person,
-    ),
-    _AdminMenuItem(
-      title: 'Manage Subjects',
-      icon: Icons.menu_book,
-    ),
-    _AdminMenuItem(
-      title: 'Manage Students',
-      icon: Icons.school,
-    ),
-    _AdminMenuItem(
-      title: 'Manage Timetable',
-      icon: Icons.schedule,
-    ),
-    _AdminMenuItem(
-      title: 'Manage Branches',
-      icon: Icons.account_tree,
-    ),
+    _AdminMenuItem(title: 'Dashboard', icon: Icons.dashboard),
+    _AdminMenuItem(title: 'Announcements', icon: Icons.campaign),
+    _AdminMenuItem(title: 'Manage Teachers', icon: Icons.person),
+    _AdminMenuItem(title: 'Manage Subjects', icon: Icons.menu_book),
+    _AdminMenuItem(title: 'Manage Students', icon: Icons.school),
+    _AdminMenuItem(title: 'Manage Timetable', icon: Icons.schedule),
+    _AdminMenuItem(title: 'Manage Branches', icon: Icons.account_tree),
   ];
 
   @override
@@ -83,14 +62,15 @@ class _AdminDashboardState extends State<AdminDashboard> {
     }
   }
 
-  void _logout(BuildContext context) {
-    Navigator.pushAndRemoveUntil(
-      context,
-      MaterialPageRoute(
-        builder: (_) => const RoleSelectionScreen(),
-      ),
-      (route) => false,
-    );
+  Future<void> _logout(BuildContext context) async {
+    try {
+      await AuthScope.of(context).signOut();
+    } catch (_) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Unable to sign out. Please try again.')),
+      );
+    }
   }
 
   String get _selectedTitle => menuItems[selectedIndex].title;
@@ -139,9 +119,7 @@ class _AdminDashboardState extends State<AdminDashboard> {
                       color: Colors.white,
                       borderRadius: BorderRadius.circular(22),
                     ),
-                    child: const Center(
-                      child: CircularProgressIndicator(),
-                    ),
+                    child: const Center(child: CircularProgressIndicator()),
                   );
                 }
 
@@ -306,9 +284,7 @@ class _AdminDashboardState extends State<AdminDashboard> {
                       color: Colors.white,
                       borderRadius: BorderRadius.circular(22),
                     ),
-                    child: const Center(
-                      child: CircularProgressIndicator(),
-                    ),
+                    child: const Center(child: CircularProgressIndicator()),
                   );
                 }
 
@@ -324,10 +300,7 @@ class _AdminDashboardState extends State<AdminDashboard> {
                     ),
                     child: const Text(
                       'No recent activity available',
-                      style: TextStyle(
-                        color: Colors.black54,
-                        fontSize: 14,
-                      ),
+                      style: TextStyle(color: Colors.black54, fontSize: 14),
                     ),
                   );
                 }
@@ -375,7 +348,9 @@ class _AdminDashboardState extends State<AdminDashboard> {
                         children: [
                           CircleAvatar(
                             radius: 22,
-                            backgroundColor: leadingColor.withValues(alpha: 0.12),
+                            backgroundColor: leadingColor.withValues(
+                              alpha: 0.12,
+                            ),
                             child: Icon(leadingIcon, color: leadingColor),
                           ),
                           const SizedBox(width: 14),
@@ -420,10 +395,7 @@ class _AdminDashboardState extends State<AdminDashboard> {
       padding: const EdgeInsets.all(24),
       decoration: BoxDecoration(
         gradient: const LinearGradient(
-          colors: [
-            Color(0xFF0D3B66),
-            Color(0xFF145DA0),
-          ],
+          colors: [Color(0xFF0D3B66), Color(0xFF145DA0)],
           begin: Alignment.topLeft,
           end: Alignment.bottomRight,
         ),
@@ -498,10 +470,7 @@ class _AdminDashboardState extends State<AdminDashboard> {
           CircleAvatar(
             radius: 24,
             backgroundColor: color.withValues(alpha: 0.12),
-            child: Icon(
-              icon,
-              color: color,
-            ),
+            child: Icon(icon, color: color),
           ),
           const SizedBox(width: 14),
           Expanded(
@@ -563,10 +532,7 @@ class _AdminDashboardState extends State<AdminDashboard> {
               CircleAvatar(
                 radius: 22,
                 backgroundColor: AppColors.primaryBlue.withValues(alpha: 0.12),
-                child: Icon(
-                  icon,
-                  color: AppColors.primaryBlue,
-                ),
+                child: Icon(icon, color: AppColors.primaryBlue),
               ),
               const Spacer(),
               Row(
@@ -607,9 +573,7 @@ class _AdminDashboardState extends State<AdminDashboard> {
 
   Widget _adminDrawer(BuildContext context, {required bool isDesktop}) {
     return Drawer(
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.zero,
-      ),
+      shape: const RoundedRectangleBorder(borderRadius: BorderRadius.zero),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
@@ -618,10 +582,7 @@ class _AdminDashboardState extends State<AdminDashboard> {
             color: AppColors.primaryBlue,
             child: Column(
               children: [
-                Image.asset(
-                  'assets/images/siet-logo.png',
-                  height: 70,
-                ),
+                Image.asset('assets/images/siet-logo.png', height: 70),
                 const SizedBox(height: 12),
                 const Text(
                   'Admin Panel',
@@ -646,11 +607,7 @@ class _AdminDashboardState extends State<AdminDashboard> {
           }),
           const Spacer(),
           const Divider(height: 1),
-          _drawerItem(
-            Icons.logout,
-            'Logout',
-            onTap: () => _logout(context),
-          ),
+          _drawerItem(Icons.logout, 'Logout', onTap: () => _logout(context)),
           const SizedBox(height: 8),
         ],
       ),
@@ -715,7 +672,9 @@ class _AdminDashboardState extends State<AdminDashboard> {
                     ),
                   ),
           ),
-          drawer: isDesktop ? null : _adminDrawer(context, isDesktop: isDesktop),
+          drawer: isDesktop
+              ? null
+              : _adminDrawer(context, isDesktop: isDesktop),
           body: Row(
             children: [
               if (isDesktop)
@@ -723,9 +682,7 @@ class _AdminDashboardState extends State<AdminDashboard> {
                   width: 260,
                   child: _adminDrawer(context, isDesktop: isDesktop),
                 ),
-              Expanded(
-                child: _buildContentArea(context),
-              ),
+              Expanded(child: _buildContentArea(context)),
             ],
           ),
         );
@@ -738,8 +695,5 @@ class _AdminMenuItem {
   final String title;
   final IconData icon;
 
-  const _AdminMenuItem({
-    required this.title,
-    required this.icon,
-  });
+  const _AdminMenuItem({required this.title, required this.icon});
 }

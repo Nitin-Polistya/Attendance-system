@@ -1,12 +1,8 @@
 import 'package:flutter/material.dart';
-import 'package:demo_app/screens/admin/admin_dashboard.dart';
-import 'package:demo_app/screens/role_selection_screen.dart';
-import 'package:demo_app/screens/teacher/teacher_dashboard.dart';
+import 'package:demo_app/auth/auth_scope.dart';
+import 'package:demo_app/screens/auth_gate.dart';
 
-enum PanelUserType {
-  admin,
-  teacher,
-}
+enum PanelUserType { admin, teacher }
 
 class PanelLayout extends StatelessWidget {
   final String title;
@@ -32,47 +28,42 @@ class PanelLayout extends StatelessWidget {
     this.accentColor = Colors.blue,
   });
 
-  void _goToDashboard(BuildContext context) {
-    if (userType == PanelUserType.admin) {
+  Future<void> _goToDashboard(BuildContext context) async {
+    try {
+      final user = await AuthScope.of(context).getCurrentUser();
+      if (!context.mounted) return;
+
+      if (user == null) {
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(const SnackBar(content: Text('Please sign in again.')));
+        return;
+      }
+
       Navigator.pushAndRemoveUntil(
         context,
-        MaterialPageRoute(
-          builder: (_) => const AdminDashboard(),
-        ),
+        MaterialPageRoute(builder: (_) => buildAuthenticatedDashboard(user)),
         (route) => false,
       );
-      return;
-    }
-
-    if (teacherId == null || teacherName == null) {
+    } catch (_) {
+      if (!context.mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
-          content: Text('Teacher information missing for dashboard navigation'),
+          content: Text('Unable to load your dashboard. Please try again.'),
         ),
       );
-      return;
     }
-
-    Navigator.pushAndRemoveUntil(
-      context,
-      MaterialPageRoute(
-        builder: (_) => TeacherDashboard(
-          teacherId: teacherId!,
-          teacherName: teacherName!,
-        ),
-      ),
-      (route) => false,
-    );
   }
 
-  void _logout(BuildContext context) {
-    Navigator.pushAndRemoveUntil(
-      context,
-      MaterialPageRoute(
-        builder: (_) => const RoleSelectionScreen(),
-      ),
-      (route) => false,
-    );
+  Future<void> _logout(BuildContext context) async {
+    try {
+      await AuthScope.of(context).signOut();
+    } catch (_) {
+      if (!context.mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Unable to sign out. Please try again.')),
+      );
+    }
   }
 
   String get _subtitle {
@@ -112,11 +103,7 @@ class PanelLayout extends StatelessWidget {
                 color: accentColor.withAlpha(30),
                 borderRadius: BorderRadius.circular(12),
               ),
-              child: Icon(
-                _leadingIcon,
-                color: accentColor,
-                size: 22,
-              ),
+              child: Icon(_leadingIcon, color: accentColor, size: 22),
             ),
             Expanded(
               child: Column(
