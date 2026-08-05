@@ -1,39 +1,124 @@
 rules_version = '2';
+
 service cloud.firestore {
   match /databases/{database}/documents {
-    // Teachers collection rules
+    function signedIn() {
+      return request.auth != null;
+    }
+
+    function userProfile() {
+      return get(
+        /databases/$(database)/documents/users/$(request.auth.uid)
+      );
+    }
+
+    function activeAccount() {
+      return signedIn() && userProfile().data.isActive == true;
+    }
+
+    function hasRole(expectedRole) {
+      return activeAccount() && userProfile().data.role == expectedRole;
+    }
+
+    function isAdmin() {
+      return hasRole('admin');
+    }
+
+    function isTeacher() {
+      return hasRole('teacher');
+    }
+
+    function isStudent() {
+      return hasRole('student');
+    }
+
+    function ownsProfile(profileId) {
+      return activeAccount() && userProfile().data.profileId == profileId;
+    }
+
+    function validUserProfile() {
+      return request.resource.data.role in ['admin', 'teacher', 'student']
+          && request.resource.data.profileId is string
+          && request.resource.data.profileId.size() > 0
+          && request.resource.data.isActive is bool
+          && request.resource.data.createdAt is timestamp
+          && request.resource.data.updatedAt is timestamp;
+    }
+
+    // User profiles are the authorization source of truth. A signed-in user
+    // may read only their own profile so the client can explain an inactive
+    // account; every other resource requires activeAccount().
+    match /users/{uid} {
+      allow get: if (signedIn() && request.auth.uid == uid) || isAdmin();
+      allow list: if isAdmin();
+
+      allow create: if isAdmin() &&
+        uid != request.auth.uid &&
+        validUserProfile();
+
+      allow update: if isAdmin() &&
+        uid != request.auth.uid &&
+        validUserProfile() &&
+        request.resource.data.createdAt == resource.data.createdAt;
+
+      allow update: if activeAccount() &&
+        request.auth.uid == uid &&
+        request.resource.data.diff(resource.data).affectedKeys()
+          .hasOnly(['updatedAt']) &&
+        request.resource.data.role == resource.data.role &&
+        request.resource.data.profileId == resource.data.profileId &&
+        request.resource.data.isActive == resource.data.isActive &&
+        request.resource.data.createdAt == resource.data.createdAt;
+
+      allow delete: if isAdmin() && uid != request.auth.uid;
+    }
+
+    // Admin management is explicit. Teacher/student access to these legacy
+    // records stays denied until UID links and ownership rules are migrated.
     match /teachers/{document=**} {
-      allow read, write: if true;
+      allow read, write: if isAdmin();
     }
 
-    // Students collection rules
     match /students/{document=**} {
-      allow read, write: if true;
+      allow read, write: if isAdmin();
     }
 
-    // Subjects collection rules
     match /subjects/{document=**} {
-      allow read, write: if true;
+      allow read, write: if isAdmin();
     }
 
-    // Timetable collection rules
     match /timetable/{document=**} {
-      allow read, write: if true;
+      allow read, write: if isAdmin();
     }
 
-    // Announcements collection rules
+    match /branches/{branchId} {
+      allow read, write: if isAdmin();
+    }
+
+    // Current announcement targeting is not represented strongly enough to
+    // prove recipient ownership. Keep it admin-only until Phase 2.
     match /announcements/{document=**} {
-      allow read, write: if true;
+      allow read, write: if isAdmin();
     }
 
-    // Branches collection rules
-    match /branches/{document=**} {
-      allow read, write: if true;
-    }
-
-    // Attendance collection rules
+    // Both attendance schemas are intentionally denied during Phase 1. This
+    // avoids granting a teacher authority that cannot yet be verified against
+    // a canonical session/assignment model.
     match /attendance/{document=**} {
-      allow read, write: if true;
+      allow read, write: if false;
     }
+
+    match /branches/{branchId}/semesters/{semesterId}/subjects/{subjectId}/lectures/{lectureId}/attendance/{studentId} {
+      allow read, write: if false;
+    }
+
+    match /attendanceSessions/{sessionId} {
+      allow read, write: if false;
+      match /entries/{studentId} {
+        allow read, write: if false;
+      }
+    }
+
+    // Unknown collections remain denied by default.
   }
 }
