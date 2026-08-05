@@ -47,7 +47,16 @@ class _ManageStudentsContentState extends State<ManageStudentsContent> {
   }
 
   String _getBranchName(String branchId) {
-    final branch = _branches.firstWhere((b) => b.id == branchId, orElse: () => BranchModel(id: '', branchName: branchId, branchCode: '', isActive: false, displayOrder: 0));
+    final branch = _branches.firstWhere(
+      (b) => b.id == branchId,
+      orElse: () => BranchModel(
+        id: '',
+        branchName: branchId,
+        branchCode: '',
+        isActive: false,
+        displayOrder: 0,
+      ),
+    );
     return branch.branchName;
   }
 
@@ -71,15 +80,9 @@ class _ManageStudentsContentState extends State<ManageStudentsContent> {
 
   StudentModel _studentFromDoc(DocumentSnapshot doc) {
     final data = doc.data() as Map<String, dynamic>;
-
-    return StudentModel(
-      id: doc.id,
-      name: data['name'] ?? '',
-      rollNo: data['rollNumber']?.toString() ?? '',
-      branchId: data['branchId'] ?? '',
-      semester: (data['semester'] ?? '').toString(),
-      email: data['email'] ?? '',
-      phone: data['phone'] ?? '',
+    return StudentModel.fromLegacyMap(
+      Map<String, Object?>.from(data),
+      documentId: doc.id,
     );
   }
 
@@ -93,19 +96,28 @@ class _ManageStudentsContentState extends State<ManageStudentsContent> {
       return;
     }
 
+    final semesterNumber = int.tryParse(selectedSemester!.trim());
+    if (semesterNumber == null) {
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(const SnackBar(content: Text("Semester must be numeric")));
+      return;
+    }
+
     setState(() => _isSaving = true);
 
     try {
       final rollNo = _rollNoController.text.trim();
-      final docId =
-          (student != null && student.id.isNotEmpty) ? student.id : 'student_$rollNo';
+      final docId = (student != null && student.id.isNotEmpty)
+          ? student.id
+          : 'student_$rollNo';
 
       final data = {
         'name': _nameController.text.trim(),
         'rollNumber': rollNo,
         'branchId': selectedBranchId,
-        'semester': int.tryParse(selectedSemester ?? '0') ?? 0,
-        'classKey' : "${selectedBranchId}_$selectedSemester",
+        'semester': semesterNumber,
+        'classKey': "${selectedBranchId}_$selectedSemester",
         'email': _emailController.text.trim(),
         'phone': _phoneController.text.trim(),
         'isActive': true,
@@ -138,9 +150,9 @@ class _ManageStudentsContentState extends State<ManageStudentsContent> {
     } catch (e) {
       if (!mounted) return;
 
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text("Failed: $e")),
-      );
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text("Failed: $e")));
     } finally {
       if (mounted) {
         setState(() => _isSaving = false);
@@ -158,9 +170,9 @@ class _ManageStudentsContentState extends State<ManageStudentsContent> {
       );
     } catch (e) {
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text("Delete failed: $e")),
-      );
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text("Delete failed: $e")));
     }
   }
 
@@ -171,7 +183,7 @@ class _ManageStudentsContentState extends State<ManageStudentsContent> {
       _emailController.text = student.email;
       _phoneController.text = student.phone;
       selectedBranchId = student.branchId.isEmpty ? null : student.branchId;
-      selectedSemester = student.semester;
+      selectedSemester = student.semester.toString();
     } else {
       _clearForm();
     }
@@ -361,10 +373,7 @@ class _ManageStudentsContentState extends State<ManageStudentsContent> {
               const Expanded(
                 child: Text(
                   "Manage Students",
-                  style: TextStyle(
-                    fontSize: 26,
-                    fontWeight: FontWeight.w700,
-                  ),
+                  style: TextStyle(fontSize: 26, fontWeight: FontWeight.w700),
                 ),
               ),
               ElevatedButton.icon(
@@ -393,9 +402,7 @@ class _ManageStudentsContentState extends State<ManageStudentsContent> {
                     color: Colors.white,
                     borderRadius: BorderRadius.circular(18),
                   ),
-                  child: const Center(
-                    child: CircularProgressIndicator(),
-                  ),
+                  child: const Center(child: CircularProgressIndicator()),
                 );
               }
 
@@ -453,7 +460,8 @@ class _ManageStudentsContentState extends State<ManageStudentsContent> {
                         children: [
                           IconButton(
                             icon: const Icon(Icons.edit),
-                            onPressed: () => _showStudentDialog(student: student),
+                            onPressed: () =>
+                                _showStudentDialog(student: student),
                           ),
                           IconButton(
                             icon: const Icon(Icons.delete, color: Colors.red),

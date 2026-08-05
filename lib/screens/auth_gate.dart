@@ -7,6 +7,7 @@ import 'package:demo_app/screens/login_screen.dart';
 import 'package:demo_app/screens/student/student_dashboard.dart';
 import 'package:demo_app/screens/teacher/teacher_dashboard.dart';
 import 'package:demo_app/models/student_model.dart';
+import 'package:demo_app/core/firestore/schema_exception.dart';
 
 typedef AuthenticatedScreenBuilder =
     Widget Function(BuildContext context, AppUser user);
@@ -26,12 +27,31 @@ Widget buildAuthenticatedDashboard(AppUser user) {
 }
 
 StudentModel _studentCompatibilityModel(AppUser user) {
+  final semesterText = user.semester;
+  final semester = semesterText == null ? null : int.tryParse(semesterText);
+  if (semester == null) {
+    throw const SchemaException(
+      collection: 'users',
+      documentId: '<authenticated user>',
+      field: 'semester',
+      message: 'student compatibility routing requires a numeric semester',
+    );
+  }
+  final branchId = user.branchId;
+  if (branchId == null || branchId.trim().isEmpty) {
+    throw const SchemaException(
+      collection: 'users',
+      documentId: '<authenticated user>',
+      field: 'branchId',
+      message: 'student compatibility routing requires a branch ID',
+    );
+  }
   return StudentModel(
     id: user.profileId,
     name: user.displayName ?? user.email ?? user.profileId,
     rollNo: user.rollNumber ?? user.profileId,
-    branchId: user.branchId ?? '',
-    semester: user.semester ?? '',
+    branchId: branchId,
+    semester: semester,
     email: user.email ?? '',
     phone: user.phone ?? '',
   );

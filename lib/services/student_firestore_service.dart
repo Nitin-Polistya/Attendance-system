@@ -38,18 +38,8 @@ class StudentFirestoreService {
 
     if (snapshot.docs.isEmpty) return null;
 
-    final data = snapshot.docs.first.data();
     final doc = snapshot.docs.first;
-
-    return StudentModel(
-      id: doc.id,
-      name: (data['name'] ?? '').toString(),
-      rollNo: (data['rollNumber'] ?? '').toString(),
-      branchId: (data['branchId'] ?? '').toString(),
-      semester: (data['semester'] ?? '').toString(),
-      email: (data['email'] ?? '').toString(),
-      phone: (data['phone'] ?? '').toString(),
-    );
+    return StudentModel.fromLegacyMap(doc.data(), documentId: doc.id);
   }
 
   Future<StudentModel?> getStudentByRollNumber(String rollNumber) async {
@@ -61,18 +51,8 @@ class StudentFirestoreService {
 
     if (snapshot.docs.isEmpty) return null;
 
-    final data = snapshot.docs.first.data();
     final doc = snapshot.docs.first;
-
-    return StudentModel(
-      id: doc.id,
-      name: (data['name'] ?? '').toString(),
-      rollNo: (data['rollNumber'] ?? '').toString(),
-      branchId: (data['branchId'] ?? '').toString(),
-      semester: (data['semester'] ?? '').toString(),
-      email: (data['email'] ?? '').toString(),
-      phone: (data['phone'] ?? '').toString(),
-    );
+    return StudentModel.fromLegacyMap(doc.data(), documentId: doc.id);
   }
 
   Stream<QuerySnapshot<Map<String, dynamic>>> getStudents(

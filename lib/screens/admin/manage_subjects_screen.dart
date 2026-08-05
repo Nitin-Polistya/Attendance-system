@@ -49,7 +49,16 @@ class _ManageSubjectsContentState extends State<ManageSubjectsContent> {
   }
 
   String _getBranchName(String branchId) {
-    final branch = _branches.firstWhere((b) => b.id == branchId, orElse: () => BranchModel(id: '', branchName: branchId, branchCode: '', isActive: false, displayOrder: 0));
+    final branch = _branches.firstWhere(
+      (b) => b.id == branchId,
+      orElse: () => BranchModel(
+        id: '',
+        branchName: branchId,
+        branchCode: '',
+        isActive: false,
+        displayOrder: 0,
+      ),
+    );
     return branch.branchName;
   }
 
@@ -81,7 +90,7 @@ class _ManageSubjectsContentState extends State<ManageSubjectsContent> {
       _subjectCodeController.text = subject.subjectCode;
       _subjectNameController.text = subject.subjectName;
       selectedBranchId = subject.branchId.isEmpty ? null : subject.branchId;
-      selectedSemester = subject.semester;
+      selectedSemester = subject.semester.toString();
 
       try {
         selectedTeacher = teachers.firstWhere(
@@ -312,9 +321,9 @@ class _ManageSubjectsContentState extends State<ManageSubjectsContent> {
       );
     } catch (e) {
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Delete failed: $e')),
-      );
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text('Delete failed: $e')));
     }
   }
 
@@ -347,7 +356,8 @@ class _ManageSubjectsContentState extends State<ManageSubjectsContent> {
                         ),
                       ),
                       ElevatedButton.icon(
-                        onPressed: teacherSnapshot.connectionState ==
+                        onPressed:
+                            teacherSnapshot.connectionState ==
                                 ConnectionState.waiting
                             ? null
                             : () => _showSubjectDialog(teachers: teachers),
@@ -361,7 +371,8 @@ class _ManageSubjectsContentState extends State<ManageSubjectsContent> {
                     ],
                   ),
                   const SizedBox(height: 20),
-                  if (subjectSnapshot.connectionState == ConnectionState.waiting)
+                  if (subjectSnapshot.connectionState ==
+                      ConnectionState.waiting)
                     Container(
                       width: double.infinity,
                       padding: const EdgeInsets.all(30),
@@ -369,9 +380,7 @@ class _ManageSubjectsContentState extends State<ManageSubjectsContent> {
                         color: Colors.white,
                         borderRadius: BorderRadius.circular(18),
                       ),
-                      child: const Center(
-                        child: CircularProgressIndicator(),
-                      ),
+                      child: const Center(child: CircularProgressIndicator()),
                     )
                   else if (subjectSnapshot.hasError)
                     Container(
@@ -399,10 +408,7 @@ class _ManageSubjectsContentState extends State<ManageSubjectsContent> {
                       child: const Center(
                         child: Text(
                           'No subjects available',
-                          style: TextStyle(
-                            fontSize: 16,
-                            color: Colors.black54,
-                          ),
+                          style: TextStyle(fontSize: 16, color: Colors.black54),
                         ),
                       ),
                     )
@@ -430,7 +436,10 @@ class _ManageSubjectsContentState extends State<ManageSubjectsContent> {
                                 ),
                               ),
                               IconButton(
-                                icon: const Icon(Icons.delete, color: Colors.red),
+                                icon: const Icon(
+                                  Icons.delete,
+                                  color: Colors.red,
+                                ),
                                 onPressed: () => _deleteSubject(subject.id),
                               ),
                             ],

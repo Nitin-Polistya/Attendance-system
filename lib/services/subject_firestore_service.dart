@@ -1,4 +1,5 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:demo_app/core/firestore/schema_exception.dart';
 import 'package:demo_app/models/subject_model.dart';
 
 class SubjectFirestoreService {
@@ -18,17 +19,7 @@ class SubjectFirestoreService {
 
     return query.snapshots().map(
       (snapshot) => snapshot.docs.map((doc) {
-        final data = doc.data();
-
-        return SubjectModel(
-          id: doc.id,
-          subjectCode: (data['subjectCode'] ?? '').toString(),
-          subjectName: (data['subjectName'] ?? '').toString(),
-          branchId: (data['branchId'] ?? '').toString(),
-          semester: (data['semester'] ?? '').toString(),
-          teacherId: (data['teacherId'] ?? '').toString(),
-          teacherName: (data['teacherName'] ?? '').toString(),
-        );
+        return SubjectModel.fromLegacyMap(doc.data(), documentId: doc.id);
       }).toList(),
     );
   }
@@ -41,6 +32,7 @@ class SubjectFirestoreService {
     required String teacherId,
     required String teacherName,
   }) async {
+    final semesterNumber = _parseSemester(semester);
     final classKey = '${branchId}_$semester';
     final docId = 'subject_$subjectCode';
 
@@ -48,7 +40,7 @@ class SubjectFirestoreService {
       'subjectCode': subjectCode,
       'subjectName': subjectName,
       'branchId': branchId,
-      'semester': int.tryParse(semester) ?? 0,
+      'semester': semesterNumber,
       'classKey': classKey,
       'teacherId': teacherId,
       'teacherName': teacherName,
@@ -67,13 +59,14 @@ class SubjectFirestoreService {
     required String teacherId,
     required String teacherName,
   }) async {
+    final semesterNumber = _parseSemester(semester);
     final classKey = '${branchId}_$semester';
 
     await _subjectsRef.doc(docId).update({
       'subjectCode': subjectCode,
       'subjectName': subjectName,
       'branchId': branchId,
-      'semester': int.tryParse(semester) ?? 0,
+      'semester': semesterNumber,
       'classKey': classKey,
       'teacherId': teacherId,
       'teacherName': teacherName,
@@ -84,4 +77,17 @@ class SubjectFirestoreService {
   Future<void> deleteSubject(String docId) async {
     await _subjectsRef.doc(docId).delete();
   }
+}
+
+int _parseSemester(String value) {
+  final parsed = int.tryParse(value.trim());
+  if (parsed == null) {
+    throw SchemaException(
+      collection: 'subjects',
+      documentId: '<write>',
+      field: 'semester',
+      message: 'expected a numeric semester',
+    );
+  }
+  return parsed;
 }

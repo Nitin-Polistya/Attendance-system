@@ -27,7 +27,8 @@ class _ManageTimetableContentState extends State<ManageTimetableContent> {
   final _formKey = GlobalKey<FormState>();
 
   final FirebaseFirestore _firestore = FirebaseFirestore.instance;
-  final TimetableFirestoreService _timetableService = TimetableFirestoreService();
+  final TimetableFirestoreService _timetableService =
+      TimetableFirestoreService();
   final BranchFirestoreService _branchService = BranchFirestoreService();
 
   List<BranchModel> _branches = [];
@@ -55,7 +56,16 @@ class _ManageTimetableContentState extends State<ManageTimetableContent> {
   }
 
   String _getBranchName(String branchId) {
-    final branch = _branches.firstWhere((b) => b.id == branchId, orElse: () => BranchModel(id: '', branchName: branchId, branchCode: '', isActive: false, displayOrder: 0));
+    final branch = _branches.firstWhere(
+      (b) => b.id == branchId,
+      orElse: () => BranchModel(
+        id: '',
+        branchName: branchId,
+        branchCode: '',
+        isActive: false,
+        displayOrder: 0,
+      ),
+    );
     return branch.branchName;
   }
 
@@ -76,21 +86,12 @@ class _ManageTimetableContentState extends State<ManageTimetableContent> {
         .snapshots()
         .map(
           (snapshot) => snapshot.docs.map((doc) {
-            final data = doc.data();
-
-            final subject = SubjectModel(
-              id: doc.id,
-              subjectCode: (data['subjectCode'] ?? '').toString(),
-              subjectName: (data['subjectName'] ?? '').toString(),
-              branchId: (data['branchId'] ?? '').toString(),
-              semester: (data['semester'] ?? '').toString(),
-              teacherId: (data['teacherId'] ?? '').toString(),
-              teacherName: (data['teacherName'] ?? '').toString(),
+            final subject = SubjectModel.fromLegacyMap(
+              doc.data(),
+              documentId: doc.id,
             );
 
-            return _SubjectOption(
-              subject: subject,
-            );
+            return _SubjectOption(subject: subject);
           }).toList(),
         );
   }
@@ -101,7 +102,7 @@ class _ManageTimetableContentState extends State<ManageTimetableContent> {
         .where(
           (item) =>
               item.subject.branchId == selectedBranchId &&
-              item.subject.semester == selectedSemester,
+              item.subject.semester.toString() == selectedSemester,
         )
         .toList();
   }
@@ -112,7 +113,7 @@ class _ManageTimetableContentState extends State<ManageTimetableContent> {
   }) {
     if (entry != null) {
       selectedBranchId = entry.branchId.isEmpty ? null : entry.branchId;
-      selectedSemester = entry.semester;
+      selectedSemester = entry.semester.toString();
       selectedDay = entry.day;
       selectedPeriod = entry.period;
       selectedLectureType = entry.lectureType;
@@ -342,13 +343,13 @@ class _ManageTimetableContentState extends State<ManageTimetableContent> {
                       setState(() => _isSaving = true);
 
                       try {
-                        final teacherConflict =
-                            await _timetableService.hasTeacherConflict(
-                          teacherId: selectedSubject!.subject.teacherId,
-                          day: selectedDay!,
-                          periodNumber: selectedPeriod!,
-                          excludeDocId: entry?.id,
-                        );
+                        final teacherConflict = await _timetableService
+                            .hasTeacherConflict(
+                              teacherId: selectedSubject!.subject.teacherId,
+                              day: selectedDay!,
+                              periodNumber: selectedPeriod!,
+                              excludeDocId: entry?.id,
+                            );
 
                         if (teacherConflict) {
                           if (!mounted) return;
@@ -362,14 +363,14 @@ class _ManageTimetableContentState extends State<ManageTimetableContent> {
                           return;
                         }
 
-                        final classConflict =
-                            await _timetableService.hasClassConflict(
-                          branchId: selectedBranchId!,
-                          semester: selectedSemester!,
-                          day: selectedDay!,
-                          periodNumber: selectedPeriod!,
-                          excludeDocId: entry?.id,
-                        );
+                        final classConflict = await _timetableService
+                            .hasClassConflict(
+                              branchId: selectedBranchId!,
+                              semester: selectedSemester!,
+                              day: selectedDay!,
+                              periodNumber: selectedPeriod!,
+                              excludeDocId: entry?.id,
+                            );
 
                         if (classConflict) {
                           if (!mounted) return;
@@ -464,9 +465,9 @@ class _ManageTimetableContentState extends State<ManageTimetableContent> {
       );
     } catch (e) {
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Delete failed: $e')),
-      );
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text('Delete failed: $e')));
     }
   }
 
@@ -489,9 +490,7 @@ class _ManageTimetableContentState extends State<ManageTimetableContent> {
               offset: const Offset(0, 6),
             ),
           ],
-          border: Border.all(
-            color: Colors.black.withOpacity(0.04),
-          ),
+          border: Border.all(color: Colors.black.withOpacity(0.04)),
         ),
         child: Row(
           children: [
@@ -566,12 +565,13 @@ class _ManageTimetableContentState extends State<ManageTimetableContent> {
                         ),
                       ),
                       ElevatedButton.icon(
-                        onPressed: subjectSnapshot.connectionState ==
+                        onPressed:
+                            subjectSnapshot.connectionState ==
                                 ConnectionState.waiting
                             ? null
                             : () => _showTimetableDialog(
-                                  allSubjects: allSubjects,
-                                ),
+                                allSubjects: allSubjects,
+                              ),
                         icon: const Icon(Icons.add),
                         label: const Text('Add Entry'),
                         style: ElevatedButton.styleFrom(
@@ -632,13 +632,11 @@ class _ManageTimetableContentState extends State<ManageTimetableContent> {
                   const SizedBox(height: 18),
                   const Text(
                     'Timetable Entries',
-                    style: TextStyle(
-                      fontSize: 20,
-                      fontWeight: FontWeight.w700,
-                    ),
+                    style: TextStyle(fontSize: 20, fontWeight: FontWeight.w700),
                   ),
                   const SizedBox(height: 12),
-                  if (timetableSnapshot.connectionState == ConnectionState.waiting)
+                  if (timetableSnapshot.connectionState ==
+                      ConnectionState.waiting)
                     Container(
                       width: double.infinity,
                       padding: const EdgeInsets.all(28),
@@ -646,9 +644,7 @@ class _ManageTimetableContentState extends State<ManageTimetableContent> {
                         color: Colors.white,
                         borderRadius: BorderRadius.circular(18),
                       ),
-                      child: const Center(
-                        child: CircularProgressIndicator(),
-                      ),
+                      child: const Center(child: CircularProgressIndicator()),
                     )
                   else if (timetableSnapshot.hasError)
                     Container(
@@ -679,10 +675,7 @@ class _ManageTimetableContentState extends State<ManageTimetableContent> {
                       child: const Center(
                         child: Text(
                           'No timetable entries available',
-                          style: TextStyle(
-                            fontSize: 16,
-                            color: Colors.black54,
-                          ),
+                          style: TextStyle(fontSize: 16, color: Colors.black54),
                         ),
                       ),
                     )
@@ -696,7 +689,9 @@ class _ManageTimetableContentState extends State<ManageTimetableContent> {
                         return Card(
                           margin: const EdgeInsets.only(bottom: 12),
                           child: ListTile(
-                            title: Text('${entry.subjectName} (${entry.subjectCode})'),
+                            title: Text(
+                              '${entry.subjectName} (${entry.subjectCode})',
+                            ),
                             subtitle: Text(
                               '${_getBranchName(entry.branchId)} - Sem ${entry.semester}\n'
                               '${entry.day} | Period ${entry.period} | ${entry.lectureType}\n'
@@ -715,7 +710,10 @@ class _ManageTimetableContentState extends State<ManageTimetableContent> {
                                 ),
                                 IconButton(
                                   onPressed: () => _deleteEntry(entry.id),
-                                  icon: const Icon(Icons.delete, color: Colors.red),
+                                  icon: const Icon(
+                                    Icons.delete,
+                                    color: Colors.red,
+                                  ),
                                 ),
                               ],
                             ),
@@ -736,7 +734,5 @@ class _ManageTimetableContentState extends State<ManageTimetableContent> {
 class _SubjectOption {
   final SubjectModel subject;
 
-  const _SubjectOption({
-    required this.subject,
-  });
+  const _SubjectOption({required this.subject});
 }

@@ -1,4 +1,5 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:demo_app/core/firestore/schema_exception.dart';
 import 'package:demo_app/models/timetable_model.dart';
 
 class TimetableFirestoreService {
@@ -18,22 +19,7 @@ class TimetableFirestoreService {
 
     return query.snapshots().map(
       (snapshot) => snapshot.docs.map((doc) {
-        final data = doc.data();
-
-        return TimetableModel(
-          id: doc.id,
-          branchId: (data['branchId'] ?? '').toString(),
-          semester: (data['semester'] ?? '').toString(),
-          day: (data['day'] ?? '').toString(),
-          period: ((data['periodNumber'] ?? data['period'] ?? 0) as num).toInt(),
-          subjectId: (data['subjectId'] ?? '').toString(),
-          subjectCode: (data['subjectCode'] ?? '').toString(),
-          subjectName: (data['subjectName'] ?? '').toString(),
-          teacherId: (data['teacherId'] ?? '').toString(),
-          teacherName: (data['teacherName'] ?? '').toString(),
-          lectureType: (data['lectureType'] ?? '').toString(),
-          room: (data['room'] ?? '').toString(),
-        );
+        return TimetableModel.fromLegacyMap(doc.data(), documentId: doc.id);
       }).toList(),
     );
   }
@@ -60,9 +46,10 @@ class TimetableFirestoreService {
     required int periodNumber,
     String? excludeDocId,
   }) async {
+    final semesterNumber = _parseSemester(semester);
     final snapshot = await _timetableRef
         .where('branchId', isEqualTo: branchId)
-        .where('semester', isEqualTo: int.tryParse(semester) ?? 0)
+        .where('semester', isEqualTo: semesterNumber)
         .where('day', isEqualTo: day)
         .where('periodNumber', isEqualTo: periodNumber)
         .get();
@@ -83,6 +70,7 @@ class TimetableFirestoreService {
     required String teacherId,
     required String teacherName,
   }) async {
+    final semesterNumber = _parseSemester(semester);
     final classKey = '${branchId}_$semester';
     final timing = _getPeriodTiming(periodNumber);
 
@@ -91,7 +79,7 @@ class TimetableFirestoreService {
 
     await _timetableRef.doc(docId).set({
       'branchId': branchId,
-      'semester': int.tryParse(semester) ?? 0,
+      'semester': semesterNumber,
       'classKey': classKey,
       'day': day,
       'periodNumber': periodNumber,
@@ -124,12 +112,13 @@ class TimetableFirestoreService {
     required String teacherId,
     required String teacherName,
   }) async {
+    final semesterNumber = _parseSemester(semester);
     final classKey = '${branchId}_$semester';
     final timing = _getPeriodTiming(periodNumber);
 
     await _timetableRef.doc(docId).update({
       'branchId': branchId,
-      'semester': int.tryParse(semester) ?? 0,
+      'semester': semesterNumber,
       'classKey': classKey,
       'day': day,
       'periodNumber': periodNumber,
@@ -161,7 +150,15 @@ class TimetableFirestoreService {
       7: '04:00 - 05:00',
     };
 
-    final raw = periodTimes[periodNumber] ?? '';
+    final raw = periodTimes[periodNumber];
+    if (raw == null) {
+      throw SchemaException(
+        collection: 'timetable',
+        documentId: '<write>',
+        field: 'periodNumber',
+        message: 'expected a supported timetable period',
+      );
+    }
     final parts = raw.split(' - ');
 
     return {
@@ -174,31 +171,29 @@ class TimetableFirestoreService {
     String branchId,
     String semester,
   ) {
+    final semesterNumber = _parseSemester(semester);
     return _timetableRef
         .where('branchId', isEqualTo: branchId)
-        .where('semester', isEqualTo: int.tryParse(semester) ?? 0)
+        .where('semester', isEqualTo: semesterNumber)
         .where('isActive', isEqualTo: true)
         .snapshots()
         .map(
           (snapshot) => snapshot.docs.map((doc) {
-            final data = doc.data();
-
-            return TimetableModel(
-              id: doc.id,
-              branchId: (data['branchId'] ?? '').toString(),
-              semester: (data['semester'] ?? '').toString(),
-              day: (data['day'] ?? '').toString(),
-              period: ((data['periodNumber'] ?? data['period'] ?? 0) as num)
-                  .toInt(),
-              subjectId: (data['subjectId'] ?? '').toString(),
-              subjectCode: (data['subjectCode'] ?? '').toString(),
-              subjectName: (data['subjectName'] ?? '').toString(),
-              teacherId: (data['teacherId'] ?? '').toString(),
-              teacherName: (data['teacherName'] ?? '').toString(),
-              lectureType: (data['lectureType'] ?? '').toString(),
-              room: (data['room'] ?? '').toString(),
-            );
+            return TimetableModel.fromLegacyMap(doc.data(), documentId: doc.id);
           }).toList(),
         );
   }
+}
+
+int _parseSemester(String value) {
+  final parsed = int.tryParse(value.trim());
+  if (parsed == null) {
+    throw SchemaException(
+      collection: 'timetable',
+      documentId: '<query-or-write>',
+      field: 'semester',
+      message: 'expected a numeric semester',
+    );
+  }
+  return parsed;
 }

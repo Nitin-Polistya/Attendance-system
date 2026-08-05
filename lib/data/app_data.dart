@@ -1,4 +1,3 @@
-import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:demo_app/models/announcement_model.dart';
 import 'package:demo_app/models/attendance_model.dart';
 import 'package:demo_app/models/student_model.dart';
@@ -6,6 +5,7 @@ import 'package:demo_app/models/subject_model.dart';
 import 'package:demo_app/models/teacher_model.dart';
 import 'package:demo_app/models/timetable_model.dart';
 
+@Deprecated('Use Firestore repositories and typed models instead.')
 class AppData {
   static List<TeacherModel> teachers = [
     TeacherModel(
@@ -38,7 +38,7 @@ class AppData {
       name: 'Nitin',
       rollNo: '23CS001',
       branchId: 'CSE',
-      semester: '6',
+      semester: 6,
       email: 'nitin@siet.edu',
       phone: '9999999991',
     ),
@@ -47,7 +47,7 @@ class AppData {
       name: 'Rahul',
       rollNo: '23CS002',
       branchId: 'CSE',
-      semester: '6',
+      semester: 6,
       email: 'rahul@siet.edu',
       phone: '9999999992',
     ),
@@ -59,7 +59,7 @@ class AppData {
       subjectCode: 'CS601',
       subjectName: 'Cyber Security',
       branchId: 'CSE',
-      semester: '6',
+      semester: 6,
       teacherId: 'T001',
       teacherName: 'Dr. Rajesh Kumar',
     ),
@@ -68,7 +68,7 @@ class AppData {
       subjectCode: 'CS602',
       subjectName: 'Cloud Computing',
       branchId: 'CSE',
-      semester: '6',
+      semester: 6,
       teacherId: 'T002',
       teacherName: 'Prof. Anjali Sharma',
     ),
@@ -78,7 +78,7 @@ class AppData {
     TimetableModel(
       id: 'TT001',
       branchId: 'CSE',
-      semester: '6',
+      semester: 6,
       day: 'Monday',
       period: 1,
       subjectId: 'SUB001',
@@ -92,7 +92,7 @@ class AppData {
     TimetableModel(
       id: 'TT002',
       branchId: 'CSE',
-      semester: '6',
+      semester: 6,
       day: 'Monday',
       period: 2,
       subjectId: 'SUB002',
@@ -114,7 +114,7 @@ class AppData {
       message: 'Classes will start from Monday.',
       senderId: 'ADMIN',
       senderName: 'Admin',
-      senderRole: 'Admin',
+      senderRole: AnnouncementSenderRole.admin,
       createdAt: DateTime.now(),
     ),
   ];
@@ -143,20 +143,28 @@ class AppData {
     }
   }
 
-  static List<SubjectModel> getSubjectsByClass(String branchId, String semester) {
+  static List<SubjectModel> getSubjectsByClass(
+    String branchId,
+    String semester,
+  ) {
     return subjects
         .where(
           (subject) =>
-              subject.branchId == branchId && subject.semester == semester,
+              subject.branchId == branchId &&
+              subject.semester.toString() == semester,
         )
         .toList();
   }
 
-  static List<StudentModel> getStudentsByClass(String branchId, String semester) {
+  static List<StudentModel> getStudentsByClass(
+    String branchId,
+    String semester,
+  ) {
     return students
         .where(
           (student) =>
-              student.branchId == branchId && student.semester == semester,
+              student.branchId == branchId &&
+              student.semester.toString() == semester,
         )
         .toList();
   }
@@ -165,9 +173,16 @@ class AppData {
     return timetable.where((entry) => entry.teacherId == teacherId).toList();
   }
 
-  static List<TimetableModel> getClassTimetable(String branchId, String semester) {
+  static List<TimetableModel> getClassTimetable(
+    String branchId,
+    String semester,
+  ) {
     return timetable
-        .where((entry) => entry.branchId == branchId && entry.semester == semester)
+        .where(
+          (entry) =>
+              entry.branchId == branchId &&
+              entry.semester.toString() == semester,
+        )
         .toList();
   }
 
@@ -176,9 +191,7 @@ class AppData {
   }
 
   static void updateTeacher(String teacherId, TeacherModel updatedTeacher) {
-    final index = teachers.indexWhere(
-      (teacher) => teacher.id == teacherId,
-    );
+    final index = teachers.indexWhere((teacher) => teacher.id == teacherId);
 
     if (index != -1) {
       teachers[index] = updatedTeacher;
@@ -255,7 +268,7 @@ class AppData {
     return timetable.any(
       (entry) =>
           entry.branchId == branchId &&
-          entry.semester == semester &&
+          entry.semester.toString() == semester &&
           entry.day == day &&
           entry.period == period &&
           entry.id != excludeId,
@@ -278,32 +291,20 @@ class AppData {
   }
 
   static void saveAttendance(AttendanceModel newRecord) {
-    final index = attendanceRecords.indexWhere(
-      (record) =>
-          record.teacherId == newRecord.teacherId &&
-          record.branchId == newRecord.branchId &&
-          record.semester == newRecord.semester &&
-          record.date == newRecord.date &&
-          record.period == newRecord.period &&
-          record.subjectCode == newRecord.subjectCode,
-    );
-
-    if (index != -1) {
-      attendanceRecords[index] = newRecord;
-    } else {
-      attendanceRecords.add(newRecord);
-    }
+    attendanceRecords.add(newRecord);
   }
 
-  static List<AttendanceModel> getAttendanceHistoryForTeacher(String teacherId) {
+  static List<AttendanceModel> getAttendanceHistoryForTeacher(
+    String teacherId,
+  ) {
     return attendanceRecords
-        .where((record) => record.teacherId == teacherId)
+        .where((record) => record.markedBy == teacherId)
         .toList();
   }
 
   static List<AttendanceModel> getAttendanceHistoryForStudent(String rollNo) {
     return attendanceRecords
-        .where((record) => record.studentAttendance.any((e) => e.studentId == rollNo))
+        .where((record) => record.studentId == rollNo)
         .toList();
   }
 }
