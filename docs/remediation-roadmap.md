@@ -1,7 +1,8 @@
 # Remediation roadmap
 
-This roadmap stops after the requested Phase 1 foundation. No attendance
-migration or production deployment is authorized by this document.
+This roadmap records the controlled Phase 0, Phase 1, and Phase 2 foundations.
+No attendance migration, Phase 3 implementation, or production deployment is
+authorized by this document.
 
 | Phase | Goals | Expected files | Dependencies | Risks | Migration requirements | Tests | Completion criteria | Rollback strategy |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
@@ -15,10 +16,10 @@ migration or production deployment is authorized by this document.
 
 ## Proposed next batch
 
-The next small batch should be Phase 2 schema discovery only: add typed schema
-decision records and fixture-based serializers for `users`, teachers, students,
-subjects, timetable, announcements, and both attendance shapes. It should not
-write Firebase data. The batch needs explicit decisions on semester type,
-attendance status, session identity, teacher assignment, student UID links, and
-whether legacy data is migrated or archived. Tests should prove old fixtures are
-read without mutation and the canonical models round-trip exact timestamps.
+The next small batch should be Phase 3 repository foundation only: introduce
+one typed repository for a single low-risk canonical collection, centralize its
+queries and deterministic writes, and add emulator-backed repository tests. It
+must not migrate attendance, enable the reserved attendance paths, change
+security policy, write production data, or refactor screens broadly. Expand to
+other collections only after the first repository proves authorization,
+validation, error handling, and idempotent write behavior in the emulator.
