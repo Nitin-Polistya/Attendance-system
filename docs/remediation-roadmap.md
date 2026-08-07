@@ -1,25 +1,23 @@
 # Remediation roadmap
 
-This roadmap records the controlled Phase 0, Phase 1, and Phase 2 foundations.
-No attendance migration, Phase 3 implementation, or production deployment is
-authorized by this document.
+This roadmap records the controlled Phase 0, Phase 1, Phase 2 foundations, and
+the completed Branch-only Phase 3 vertical slice. No attendance migration or
+production deployment is authorized by this document.
 
 | Phase | Goals | Expected files | Dependencies | Risks | Migration requirements | Tests | Completion criteria | Rollback strategy |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
 | 0 — Safety and baseline | Preserve user work, capture Git/tool state, verify audit, document architecture and current schemas. | `docs/audit-verification.md`, `docs/current-architecture.md`, `docs/remediation-roadmap.md` | Repository access and a safe development environment. | Stale diagnostics or accidental edits. | None; do not touch production data. | Baseline format/analyze/test/build results. | Evidence is recorded and unrelated changes remain intact. | Revert only new documentation files; preserve pre-existing work. |
 | 1 — Authentication and authorization | Use Firebase Auth UID identity, protected user roles, auth gate, safe login/logout, deny-by-default rules. | `lib/auth/**`, `lib/screens/auth_gate.dart`, `lib/screens/login_screen.dart`, `lib/main.dart`, `firestore.rules`, `test/**` | Firebase Auth Email/Password enabled and provisioned `users/{uid}` profiles. | Missing profiles, legacy dashboards expecting IDs, emulator unavailable. | No legacy teacher/student migration in this phase. | Auth unit/widget tests and emulator-only rules tests. | Session restoration, role routing, invalid/inactive handling, safe sign-out, and no public rule matches. | Disable the new auth UI in a development branch only; do not restore public rules. |
 | 2 — Canonical Firestore schema and typed models | Decide one attendance/session model, normalize IDs/types/field names, define profile UID links. | `lib/models/**`, `lib/auth/**`, schema decision docs, selected services | Phase 1 rules and owner-approved schema decision. | Reading old and new attendance data incorrectly. | Export, dry-run migration, backups, dual-read plan, and validation counts. | Serialization, compatibility fixtures, schema validation. | One documented schema and typed round-trip behavior. | Keep old reads/writes untouched until a verified cutover flag exists. |
-| 3 — Repository layer and migration tooling | Move Firestore access out of widgets, centralize queries, use deterministic IDs/transactions, build dry-run migration tools. | `lib/repositories/**`, `lib/services/**`, `tool/migrations/**` | Phase 2 schema and emulator fixtures. | Partial migration, races, unbounded reads. | Emulator first, idempotent batches, checkpoints, no live run without approval. | Repository, transaction, migration dry-run, rollback tests. | Screens depend on repositories and migrations report verified counts. | Stop at checkpoint; preserve source collections and generated reports. |
+| 3 — Branch repository vertical slice | Establish the typed repository pattern for canonical Branch documents, migrate only admin branch management, and enforce branch lifecycle rules. | `lib/repositories/**`, `lib/controllers/branch_management_controller.dart`, `lib/screens/admin/manage_branches_screen.dart`, `docs/repository-pattern.md` | Phase 2 schema and emulator fixtures. | Partial migration, races, unbounded reads, legacy references. | No migration or live run; preserve legacy documents and use emulator-only writes. | Repository boundary/model tests, controller/widget tests, emulator rules tests. | Admin branch management depends on the repository; canonical creates are atomic; hard delete is denied; remaining consumers are documented. | Stop at checkpoint; preserve legacy source documents and adapter behavior. |
 | 4 — Attendance feature reconstruction | Implement sessions, entries, marking, submit/lock, history, analytics and permissions. | `lib/features/attendance/**`, attendance screens/services, rules. | Canonical schema, teacher assignments, repository layer. | Incorrect attendance or accidental overwrite. | Only after migration is validated; lock and audit policy required. | Pure calculations, repository, rule, integration tests. | Teacher and student flows read/write one schema with audited permissions. | Feature flag off; retain migrated source until reconciliation is complete. |
 | 5 — Screen integration and cleanup | Replace direct Firestore calls, remove dead/v2/placeholder paths, dispose streams, preserve visual design. | `lib/screens/**`, `lib/widgets/**`, `lib/repositories/**` | Phases 2–4 stable APIs. | Broad UI refactor regressions. | No data migration; route/feature compatibility only. | Widget and end-to-end role flows. | No screen owns authorization or raw Firestore calls. | Revert one screen/feature batch at a time. |
 | 6 — Testing, CI, and release preparation | Expand coverage, configure CI, platform metadata/signing, emulator checks and release gates. | `.github/workflows/**`, `test/**`, platform config, `README.md` | Stable features and owner-provided secure signing setup. | Release misconfiguration or secret leakage. | None; release data backup and staged rollout. | Format, analyze, unit/widget/integration/rules, web/Android builds. | CI is green and supported platforms are explicitly verified. | Do not deploy; keep last verified build and revoke exposed credentials if needed. |
 
 ## Proposed next batch
 
-The next small batch should be Phase 3 repository foundation only: introduce
-one typed repository for a single low-risk canonical collection, centralize its
-queries and deterministic writes, and add emulator-backed repository tests. It
-must not migrate attendance, enable the reserved attendance paths, change
-security policy, write production data, or refactor screens broadly. Expand to
-other collections only after the first repository proves authorization,
-validation, error handling, and idempotent write behavior in the emulator.
+The next small batch should be one additional low-risk repository vertical
+slice, likely Subjects or Announcements. It must not migrate attendance, enable
+the reserved attendance paths, write production data, or refactor screens
+broadly. Expand only after the Branch slice's authorization, validation, error
+handling, and deterministic write pattern remains stable in the emulator.
