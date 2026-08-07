@@ -1,235 +1,92 @@
 import 'package:flutter/material.dart';
+
+import 'package:demo_app/controllers/branch_management_controller.dart';
 import 'package:demo_app/models/branch_model.dart';
-import 'package:demo_app/services/branch_firestore_service.dart';
+import 'package:demo_app/repositories/branch_repository.dart';
+import 'package:demo_app/repositories/branch_repository_scope.dart';
 
 class ManageBranchesScreen extends StatefulWidget {
-  const ManageBranchesScreen({super.key});
+  const ManageBranchesScreen({super.key, this.repository});
+
+  final BranchRepository? repository;
 
   @override
   State<ManageBranchesScreen> createState() => _ManageBranchesScreenState();
 }
 
 class _ManageBranchesScreenState extends State<ManageBranchesScreen> {
-  final BranchFirestoreService _branchService = BranchFirestoreService();
+  BranchManagementController? _controller;
+
+  BranchManagementController get _managementController => _controller!;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    _controller ??= BranchManagementController(
+      widget.repository ?? BranchRepositoryScope.of(context),
+    );
+  }
+
+  @override
+  void dispose() {
+    _controller?.dispose();
+    super.dispose();
+  }
 
   Future<void> _openBranchDialog({BranchModel? branch}) async {
-    final nameController =
-        TextEditingController(text: branch?.branchName ?? '');
-    final codeController =
-        TextEditingController(text: branch?.branchCode ?? '');
-    final orderController = TextEditingController(
-      text: branch != null ? branch.displayOrder.toString() : '',
-    );
-
-    bool isActive = branch?.isActive ?? true;
-    final formKey = GlobalKey<FormState>();
-    bool isSaving = false;
-
-    await showDialog(
+    final saved = await showDialog<bool>(
       context: context,
-      builder: (dialogContext) {
-        return StatefulBuilder(
-          builder: (context, setDialogState) {
-            return AlertDialog(
-              title: Text(branch == null ? 'Add Branch' : 'Edit Branch'),
-              content: Form(
-                key: formKey,
-                child: SingleChildScrollView(
-                  child: Column(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      TextFormField(
-                        controller: nameController,
-                        textCapitalization: TextCapitalization.words,
-                        decoration: const InputDecoration(
-                          labelText: 'Branch Name',
-                          border: OutlineInputBorder(),
-                        ),
-                        validator: (value) {
-                          if (value == null || value.trim().isEmpty) {
-                            return 'Please enter branch name';
-                          }
-                          return null;
-                        },
-                      ),
-                      const SizedBox(height: 12),
-                      TextFormField(
-                        controller: codeController,
-                        textCapitalization: TextCapitalization.characters,
-                        decoration: const InputDecoration(
-                          labelText: 'Branch Code',
-                          border: OutlineInputBorder(),
-                        ),
-                        validator: (value) {
-                          if (value == null || value.trim().isEmpty) {
-                            return 'Please enter branch code';
-                          }
-                          if (value.trim().length < 2) {
-                            return 'Code should be at least 2 characters';
-                          }
-                          return null;
-                        },
-                      ),
-                      const SizedBox(height: 12),
-                      TextFormField(
-                        controller: orderController,
-                        keyboardType: TextInputType.number,
-                        decoration: const InputDecoration(
-                          labelText: 'Display Order',
-                          border: OutlineInputBorder(),
-                        ),
-                        validator: (value) {
-                          if (value == null || value.trim().isEmpty) {
-                            return 'Please enter display order';
-                          }
-                          final parsed = int.tryParse(value.trim());
-                          if (parsed == null) {
-                            return 'Enter a valid number';
-                          }
-                          return null;
-                        },
-                      ),
-                      const SizedBox(height: 12),
-                      SwitchListTile(
-                        contentPadding: EdgeInsets.zero,
-                        title: const Text('Active'),
-                        value: isActive,
-                        onChanged: (value) {
-                          setDialogState(() {
-                            isActive = value;
-                          });
-                        },
-                      ),
-                    ],
-                  ),
-                ),
-              ),
-              actions: [
-                TextButton(
-                  onPressed: isSaving
-                      ? null
-                      : () => Navigator.pop(dialogContext),
-                  child: const Text('Cancel'),
-                ),
-                ElevatedButton(
-                  onPressed: isSaving
-                      ? null
-                      : () async {
-                          if (!formKey.currentState!.validate()) return;
-
-                          setDialogState(() => isSaving = true);
-
-                          try {
-                            if (branch == null) {
-                              await _branchService.addBranch(
-                                branchName: nameController.text,
-                                branchCode: codeController.text,
-                                displayOrder:
-                                    int.parse(orderController.text.trim()),
-                                isActive: isActive,
-                              );
-                            } else {
-                              await _branchService.updateBranch(
-                                docId: branch.id,
-                                branchName: nameController.text,
-                                branchCode: codeController.text,
-                                displayOrder:
-                                    int.parse(orderController.text.trim()),
-                                isActive: isActive,
-                              );
-                            }
-
-                            if (!mounted) return;
-                            Navigator.pop(dialogContext);
-
-                            ScaffoldMessenger.of(context).showSnackBar(
-                              SnackBar(
-                                content: Text(
-                                  branch == null
-                                      ? 'Branch added successfully'
-                                      : 'Branch updated successfully',
-                                ),
-                              ),
-                            );
-                          } catch (e) {
-                            setDialogState(() => isSaving = false);
-
-                            ScaffoldMessenger.of(context).showSnackBar(
-                              SnackBar(
-                                content: Text(e.toString().replaceFirst('Exception: ', '')),
-                              ),
-                            );
-                          }
-                        },
-                  child: Text(isSaving ? 'Saving...' : 'Save'),
-                ),
-              ],
-            );
-          },
-        );
-      },
-    );
-  }
-
-  Future<void> _deleteBranch(BranchModel branch) async {
-    final shouldDelete = await showDialog<bool>(
-      context: context,
-      builder: (context) => AlertDialog(
-        title: const Text('Delete Branch'),
-        content: Text(
-          'Are you sure you want to delete "${branch.branchName}"?',
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(context, false),
-            child: const Text('Cancel'),
-          ),
-          ElevatedButton(
-            onPressed: () => Navigator.pop(context, true),
-            child: const Text('Delete'),
-          ),
-        ],
+      builder: (dialogContext) => _BranchEditorDialog(
+        controller: _managementController,
+        branch: branch,
       ),
     );
-
-    if (shouldDelete != true) return;
-
-    try {
-      await _branchService.deleteBranch(branch.id);
-
-      if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Branch deleted successfully')),
-      );
-    } catch (e) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Failed to delete branch: $e')),
-      );
-    }
+    if (!mounted || saved != true) return;
+    _showMessage(
+      branch == null
+          ? 'Branch added successfully.'
+          : 'Branch updated successfully.',
+    );
   }
 
-  Future<void> _toggleBranchStatus(BranchModel branch) async {
-    try {
-      await _branchService.toggleBranchStatus(
-        docId: branch.id,
-        currentStatus: branch.isActive,
-      );
-
-      if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
+  Future<void> _setBranchActive(BranchModel branch) async {
+    if (branch.isActive) {
+      final confirmed = await showDialog<bool>(
+        context: context,
+        builder: (dialogContext) => AlertDialog(
+          title: const Text('Deactivate Branch'),
           content: Text(
-            branch.isActive
-                ? 'Branch deactivated successfully'
-                : 'Branch activated successfully',
+            'Deactivate "${branch.name}"? Existing references will remain safe, but the branch will no longer be selectable.',
           ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(dialogContext, false),
+              child: const Text('Cancel'),
+            ),
+            FilledButton(
+              onPressed: () => Navigator.pop(dialogContext, true),
+              child: const Text('Deactivate'),
+            ),
+          ],
         ),
       );
-    } catch (e) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Failed to update status: $e')),
-      );
+      if (confirmed != true) return;
     }
+
+    final failure = await _managementController.setBranchActive(
+      branchId: branch.id,
+      isActive: !branch.isActive,
+    );
+    if (!mounted) return;
+    if (failure != null) {
+      _showMessage(failure.message, isError: true);
+      return;
+    }
+    _showMessage(
+      branch.isActive
+          ? 'Branch deactivated successfully.'
+          : 'Branch reactivated successfully.',
+    );
   }
 
   Widget _buildBranchCard(BranchModel branch) {
@@ -241,7 +98,7 @@ class _ManageBranchesScreenState extends State<ManageBranchesScreen> {
           vertical: 10,
         ),
         title: Text(
-          branch.branchName,
+          branch.name,
           style: const TextStyle(fontWeight: FontWeight.w600),
         ),
         subtitle: Padding(
@@ -249,31 +106,27 @@ class _ManageBranchesScreenState extends State<ManageBranchesScreen> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text('Code: ${branch.branchCode}'),
+              Text('Code: ${branch.code}'),
               Text('Display Order: ${branch.displayOrder}'),
               const SizedBox(height: 6),
-              Row(
-                children: [
-                  Container(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 10,
-                      vertical: 4,
-                    ),
-                    decoration: BoxDecoration(
-                      color: branch.isActive
-                          ? Colors.green.withValues(alpha: 0.12)
-                          : Colors.red.withValues(alpha: 0.12),
-                      borderRadius: BorderRadius.circular(20),
-                    ),
-                    child: Text(
-                      branch.isActive ? 'Active' : 'Inactive',
-                      style: TextStyle(
-                        color: branch.isActive ? Colors.green : Colors.red,
-                        fontWeight: FontWeight.w600,
-                      ),
-                    ),
+              Container(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 10,
+                  vertical: 4,
+                ),
+                decoration: BoxDecoration(
+                  color: branch.isActive
+                      ? Colors.green.withValues(alpha: 0.12)
+                      : Colors.red.withValues(alpha: 0.12),
+                  borderRadius: BorderRadius.circular(20),
+                ),
+                child: Text(
+                  branch.isActive ? 'Active' : 'Inactive',
+                  style: TextStyle(
+                    color: branch.isActive ? Colors.green : Colors.red,
+                    fontWeight: FontWeight.w600,
                   ),
-                ],
+                ),
               ),
             ],
           ),
@@ -283,23 +136,14 @@ class _ManageBranchesScreenState extends State<ManageBranchesScreen> {
             if (value == 'edit') {
               _openBranchDialog(branch: branch);
             } else if (value == 'toggle') {
-              _toggleBranchStatus(branch);
-            } else if (value == 'delete') {
-              _deleteBranch(branch);
+              _setBranchActive(branch);
             }
           },
           itemBuilder: (context) => [
-            const PopupMenuItem(
-              value: 'edit',
-              child: Text('Edit'),
-            ),
+            const PopupMenuItem(value: 'edit', child: Text('Edit')),
             PopupMenuItem(
               value: 'toggle',
-              child: Text(branch.isActive ? 'Deactivate' : 'Activate'),
-            ),
-            const PopupMenuItem(
-              value: 'delete',
-              child: Text('Delete'),
+              child: Text(branch.isActive ? 'Deactivate' : 'Reactivate'),
             ),
           ],
         ),
@@ -307,47 +151,217 @@ class _ManageBranchesScreenState extends State<ManageBranchesScreen> {
     );
   }
 
+  Widget _buildBody() {
+    final controller = _managementController;
+    if (controller.status == BranchManagementStatus.loading) {
+      return const Center(child: CircularProgressIndicator());
+    }
+
+    if (controller.status == BranchManagementStatus.failure) {
+      return Center(
+        child: Padding(
+          padding: const EdgeInsets.all(24),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Text(
+                controller.loadFailure?.message ??
+                    'Branches could not be loaded.',
+                textAlign: TextAlign.center,
+              ),
+              const SizedBox(height: 12),
+              OutlinedButton(
+                onPressed: controller.retry,
+                child: const Text('Retry'),
+              ),
+            ],
+          ),
+        ),
+      );
+    }
+
+    if (controller.branches.isEmpty) {
+      return const Center(
+        child: Text('No branches found. Add your first branch.'),
+      );
+    }
+
+    return ListView.builder(
+      padding: const EdgeInsets.fromLTRB(16, 16, 16, 90),
+      itemCount: controller.branches.length,
+      itemBuilder: (context, index) =>
+          _buildBranchCard(controller.branches[index]),
+    );
+  }
+
+  void _showMessage(String message, {bool isError = false}) {
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(message),
+        backgroundColor: isError ? Colors.red.shade700 : null,
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      appBar: AppBar(
-        title: const Text('Manage Branches'),
-      ),
-      floatingActionButton: FloatingActionButton.extended(
-        onPressed: () => _openBranchDialog(),
-        icon: const Icon(Icons.add),
-        label: const Text('Add Branch'),
-      ),
-      body: StreamBuilder<List<BranchModel>>(
-        stream: _branchService.getBranchesStream(),
-        builder: (context, snapshot) {
-          if (snapshot.connectionState == ConnectionState.waiting) {
-            return const Center(child: CircularProgressIndicator());
-          }
+    return AnimatedBuilder(
+      animation: _managementController,
+      builder: (context, child) {
+        return Scaffold(
+          appBar: AppBar(title: const Text('Manage Branches')),
+          floatingActionButton: FloatingActionButton.extended(
+            onPressed: _managementController.isSubmitting
+                ? null
+                : () => _openBranchDialog(),
+            icon: const Icon(Icons.add),
+            label: const Text('Add Branch'),
+          ),
+          body: _buildBody(),
+        );
+      },
+    );
+  }
+}
 
-          if (snapshot.hasError) {
-            return Center(
-              child: Text('Something went wrong: ${snapshot.error}'),
-            );
-          }
+class _BranchEditorDialog extends StatefulWidget {
+  const _BranchEditorDialog({required this.controller, this.branch});
 
-          final branches = snapshot.data ?? [];
+  final BranchManagementController controller;
+  final BranchModel? branch;
 
-          if (branches.isEmpty) {
-            return const Center(
-              child: Text('No branches found. Add your first branch.'),
-            );
-          }
+  @override
+  State<_BranchEditorDialog> createState() => _BranchEditorDialogState();
+}
 
-          return ListView.builder(
-            padding: const EdgeInsets.fromLTRB(16, 16, 16, 90),
-            itemCount: branches.length,
-            itemBuilder: (context, index) {
-              return _buildBranchCard(branches[index]);
-            },
+class _BranchEditorDialogState extends State<_BranchEditorDialog> {
+  late final TextEditingController _nameController;
+  late final TextEditingController _codeController;
+  late final TextEditingController _orderController;
+  final _formKey = GlobalKey<FormState>();
+  bool _isSaving = false;
+  String? _dialogError;
+
+  @override
+  void initState() {
+    super.initState();
+    final branch = widget.branch;
+    _nameController = TextEditingController(text: branch?.name ?? '');
+    _codeController = TextEditingController(text: branch?.code ?? '');
+    _orderController = TextEditingController(
+      text: branch?.displayOrder.toString() ?? '0',
+    );
+  }
+
+  @override
+  void dispose() {
+    _nameController.dispose();
+    _codeController.dispose();
+    _orderController.dispose();
+    super.dispose();
+  }
+
+  Future<void> _save() async {
+    if (!_formKey.currentState!.validate()) return;
+    setState(() {
+      _isSaving = true;
+      _dialogError = null;
+    });
+
+    final displayOrder = int.parse(_orderController.text.trim());
+    final branch = widget.branch;
+    final failure = branch == null
+        ? await widget.controller.createBranch(
+            code: _codeController.text,
+            name: _nameController.text,
+            displayOrder: displayOrder,
+          )
+        : await widget.controller.updateBranch(
+            branchId: branch.id,
+            code: _codeController.text,
+            name: _nameController.text,
+            displayOrder: displayOrder,
           );
-        },
+
+    if (!mounted) return;
+    if (failure != null) {
+      setState(() {
+        _isSaving = false;
+        _dialogError = failure.message;
+      });
+      return;
+    }
+    Navigator.pop(context, true);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final branch = widget.branch;
+    return AlertDialog(
+      title: Text(branch == null ? 'Add Branch' : 'Edit Branch'),
+      content: Form(
+        key: _formKey,
+        child: SingleChildScrollView(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              if (_dialogError != null) ...[
+                Align(
+                  alignment: Alignment.centerLeft,
+                  child: Text(
+                    _dialogError!,
+                    style: const TextStyle(color: Colors.red),
+                  ),
+                ),
+                const SizedBox(height: 12),
+              ],
+              TextFormField(
+                controller: _nameController,
+                textCapitalization: TextCapitalization.words,
+                decoration: const InputDecoration(
+                  labelText: 'Branch Name',
+                  border: OutlineInputBorder(),
+                ),
+                validator: widget.controller.validateName,
+              ),
+              const SizedBox(height: 12),
+              TextFormField(
+                controller: _codeController,
+                readOnly: branch != null,
+                textCapitalization: TextCapitalization.characters,
+                decoration: InputDecoration(
+                  labelText: 'Branch Code',
+                  border: const OutlineInputBorder(),
+                  helperText: branch == null
+                      ? 'Code is normalized to uppercase.'
+                      : 'Branch codes are immutable after creation.',
+                ),
+                validator: widget.controller.validateCode,
+              ),
+              const SizedBox(height: 12),
+              TextFormField(
+                controller: _orderController,
+                keyboardType: TextInputType.number,
+                decoration: const InputDecoration(
+                  labelText: 'Display Order',
+                  border: OutlineInputBorder(),
+                ),
+                validator: widget.controller.validateDisplayOrder,
+              ),
+            ],
+          ),
+        ),
       ),
+      actions: [
+        TextButton(
+          onPressed: _isSaving ? null : () => Navigator.pop(context),
+          child: const Text('Cancel'),
+        ),
+        ElevatedButton(
+          onPressed: _isSaving ? null : _save,
+          child: Text(_isSaving ? 'Saving...' : 'Save'),
+        ),
+      ],
     );
   }
 }
