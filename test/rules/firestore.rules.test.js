@@ -7,8 +7,10 @@ const {
 } = require('@firebase/rules-unit-testing');
 const {
   collection,
+  deleteDoc,
   doc,
   getDoc,
+  serverTimestamp,
   setDoc,
   Timestamp,
   updateDoc,
@@ -97,6 +99,100 @@ describe('Firestore authorization foundation', () => {
     await assertFails(getDoc(doc(db, 'attendanceSessions', 'session-1')));
   });
 
+  it('allows the canonical admin branch lifecycle and denies hard delete', async () => {
+    await seedProfile('admin-uid', 'admin');
+    const db = testEnv.authenticatedContext('admin-uid').firestore();
+    const branch = doc(db, 'branches', 'CSE');
+
+    await assertSucceeds(setDoc(branch, canonicalBranch()));
+    await assertSucceeds(
+      updateDoc(branch, {
+        name: 'Computer Science and Engineering',
+        updatedAt: serverTimestamp(),
+      }),
+    );
+    await assertFails(
+      updateDoc(branch, {
+        createdAt: Timestamp.fromDate(new Date('2026-01-02T00:00:00Z')),
+        updatedAt: serverTimestamp(),
+      }),
+    );
+    await assertFails(
+      updateDoc(branch, {
+        unknownField: 'not allowed',
+        updatedAt: serverTimestamp(),
+      }),
+    );
+    await assertFails(deleteDoc(branch));
+  });
+
+  it('rejects invalid canonical fields and equivalent alternate IDs', async () => {
+    await seedProfile('admin-uid', 'admin');
+    const db = testEnv.authenticatedContext('admin-uid').firestore();
+
+    await assertFails(
+      setDoc(doc(db, 'branches', 'cse'), {
+        ...canonicalBranch(),
+        code: 'cse',
+        codeNormalized: 'CSE',
+      }),
+    );
+    await assertFails(
+      setDoc(doc(db, 'branches', ' CSE '), {
+        ...canonicalBranch(),
+        code: 'CSE',
+        codeNormalized: 'CSE',
+      }),
+    );
+    await assertSucceeds(
+      setDoc(doc(db, 'branches', 'CSE'), canonicalBranch()),
+    );
+    await assertFails(
+      setDoc(doc(db, 'branches', 'CSE-ALIAS'), canonicalBranch()),
+    );
+    await assertFails(
+      setDoc(doc(db, 'branches', 'AIML'), {
+        ...canonicalBranch(),
+        extra: true,
+        code: 'AIML',
+        codeNormalized: 'AIML',
+      }),
+    );
+    await assertFails(
+      setDoc(doc(db, 'branches', 'AIML'), {
+        ...canonicalBranch(),
+        code: 'AIML',
+        codeNormalized: 'AIML',
+        name: '   ',
+      }),
+    );
+  });
+
+  it('denies branch reads and writes for unauthenticated, inactive, student, and teacher users', async () => {
+    await seedProfile('admin-uid', 'admin');
+    await seedBranch('CSE');
+
+    const unauthenticatedDb = testEnv.unauthenticatedContext().firestore();
+    await assertFails(getDoc(doc(unauthenticatedDb, 'branches', 'CSE')));
+
+    for (const uid of ['inactive-uid', 'student-uid', 'teacher-uid']) {
+      await seedProfile(
+        uid,
+        uid === 'student-uid'
+          ? 'student'
+          : uid === 'teacher-uid'
+            ? 'teacher'
+            : 'admin',
+        uid !== 'inactive-uid',
+      );
+      const db = testEnv.authenticatedContext(uid).firestore();
+      await assertFails(getDoc(doc(db, 'branches', 'CSE')));
+      await assertFails(
+        setDoc(doc(db, 'branches', `${uid}-branch`), canonicalBranch()),
+      );
+    }
+  });
+
   it('denies student attendance writes and unknown collections', async () => {
     await seedProfile('student-uid', 'student');
     const db = testEnv.authenticatedContext('student-uid').firestore();
@@ -119,6 +215,34 @@ async function seedProfile(uid, role, isActive = true) {
       role,
       profileId: `${role}-profile`,
       isActive,
+      createdAt: timestamp,
+      updatedAt: timestamp,
+    });
+  });
+}
+
+function canonicalBranch() {
+  return {
+    code: 'CSE',
+    codeNormalized: 'CSE',
+    name: 'Computer Science',
+    isActive: true,
+    displayOrder: 1,
+    createdAt: serverTimestamp(),
+    updatedAt: serverTimestamp(),
+  };
+}
+
+async function seedBranch(branchId) {
+  await testEnv.withSecurityRulesDisabled(async (context) => {
+    const db = context.firestore();
+    const timestamp = Timestamp.fromDate(new Date('2026-01-01T00:00:00Z'));
+    await setDoc(doc(db, 'branches', branchId), {
+      code: branchId,
+      codeNormalized: branchId,
+      name: 'Computer Science',
+      isActive: true,
+      displayOrder: 1,
       createdAt: timestamp,
       updatedAt: timestamp,
     });

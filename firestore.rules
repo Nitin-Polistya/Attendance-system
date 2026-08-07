@@ -45,6 +45,31 @@ service cloud.firestore {
           && request.resource.data.updatedAt is timestamp;
     }
 
+    function validBranchRecord() {
+      return request.resource.data.keys().hasOnly([
+            'code',
+            'codeNormalized',
+            'name',
+            'isActive',
+            'displayOrder',
+            'createdAt',
+            'updatedAt'
+          ])
+          && request.resource.data.code is string
+          && request.resource.data.code.matches('^[A-Z0-9][A-Z0-9._-]{1,31}$')
+          && request.resource.data.codeNormalized is string
+          && request.resource.data.codeNormalized == request.resource.data.code
+          && request.resource.data.name is string
+          && request.resource.data.name.trim().size() > 0
+          && request.resource.data.name.size() > 0
+          && request.resource.data.name.size() <= 120
+          && request.resource.data.isActive is bool
+          && request.resource.data.displayOrder is int
+          && request.resource.data.displayOrder >= 0
+          && request.resource.data.createdAt is timestamp
+          && request.resource.data.updatedAt is timestamp;
+    }
+
     // User profiles are the authorization source of truth. A signed-in user
     // may read only their own profile so the client can explain an inactive
     // account; every other resource requires activeAccount().
@@ -92,7 +117,24 @@ service cloud.firestore {
     }
 
     match /branches/{branchId} {
-      allow read, write: if isAdmin();
+      allow read: if isAdmin();
+
+      allow create: if isAdmin()
+        && branchId == request.resource.data.codeNormalized
+        && validBranchRecord()
+        && request.resource.data.createdAt == request.time
+        && request.resource.data.updatedAt == request.time;
+
+      allow update: if isAdmin()
+        && validBranchRecord()
+        && request.resource.data.createdAt == resource.data.createdAt
+        && request.resource.data.code == resource.data.code
+        && request.resource.data.codeNormalized == resource.data.codeNormalized
+        && request.resource.data.updatedAt == request.time
+        && request.resource.data.diff(resource.data).affectedKeys()
+          .hasOnly(['name', 'isActive', 'displayOrder', 'updatedAt']);
+
+      allow delete: if false;
     }
 
     // Current announcement targeting is not represented strongly enough to
