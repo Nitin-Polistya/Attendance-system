@@ -113,7 +113,8 @@ void main() {
 
     test('branch canonical parser requires display order and timestamps', () {
       final model = BranchModel.fromCanonicalMap({
-        'code': ' cse ',
+        'code': 'CSE',
+        'codeNormalized': 'CSE',
         'name': 'Computer Science',
         'isActive': true,
         'displayOrder': 1,
@@ -313,6 +314,7 @@ Map<String, Object?> _legacyStudentData() => {
 
 Map<String, Object?> _branchData() => {
   'code': 'CSE',
+  'codeNormalized': 'CSE',
   'name': 'Computer Science',
   'isActive': true,
   'displayOrder': 1,

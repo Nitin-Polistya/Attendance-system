@@ -26,6 +26,8 @@ class BranchModel {
   String get code => branchCode;
   String get codeNormalized => branchCode.trim().toUpperCase();
 
+  static String normalizeCode(String value) => value.trim().toUpperCase();
+
   factory BranchModel.fromMap(Map<String, dynamic> map, String docId) {
     return BranchModel.fromLegacyMap(
       Map<String, Object?>.from(map),
@@ -41,6 +43,42 @@ class BranchModel {
       documentId,
       collection: 'branches',
     );
+    final code = FirestoreParsers.requiredString(
+      data,
+      'code',
+      collection: 'branches',
+      documentId: id,
+    );
+    final normalizedCode = FirestoreParsers.requiredString(
+      data,
+      'codeNormalized',
+      collection: 'branches',
+      documentId: id,
+    );
+    if (code != normalizedCode || !_isValidNormalizedCode(normalizedCode)) {
+      throw SchemaException(
+        collection: 'branches',
+        documentId: id,
+        field: 'code',
+        message: 'must equal its uppercase normalized value',
+      );
+    }
+
+    final displayOrder = FirestoreParsers.requiredInt(
+      data,
+      'displayOrder',
+      collection: 'branches',
+      documentId: id,
+    );
+    if (displayOrder < 0) {
+      throw SchemaException(
+        collection: 'branches',
+        documentId: id,
+        field: 'displayOrder',
+        message: 'must be zero or greater',
+      );
+    }
+
     return BranchModel(
       id: id,
       branchName: FirestoreParsers.requiredString(
@@ -61,12 +99,7 @@ class BranchModel {
         collection: 'branches',
         documentId: id,
       ),
-      displayOrder: FirestoreParsers.requiredInt(
-        data,
-        'displayOrder',
-        collection: 'branches',
-        documentId: id,
-      ),
+      displayOrder: displayOrder,
       createdAt: FirestoreParsers.requiredTimestamp(
         data,
         'createdAt',
@@ -143,16 +176,67 @@ class BranchModel {
         message: 'canonical branch serialization requires timestamps',
       );
     }
+    final createdAtValue = createdAt!;
+    final updatedAtValue = updatedAt!;
+    return canonicalData(
+      documentId: documentId,
+      code: branchCode,
+      name: branchName,
+      isActive: isActive,
+      displayOrder: displayOrder,
+      createdAt: createdAtValue,
+      updatedAt: updatedAtValue,
+    ).cast<String, dynamic>();
+  }
+
+  static Map<String, Object?> canonicalData({
+    required String documentId,
+    required String code,
+    required String name,
+    required bool isActive,
+    required int displayOrder,
+    required Object createdAt,
+    required Object updatedAt,
+  }) {
+    final normalizedCode = normalizeCode(code);
+    if (!_isValidNormalizedCode(normalizedCode)) {
+      throw SchemaException(
+        collection: 'branches',
+        documentId: documentId,
+        field: 'code',
+        message: 'must contain 2 to 32 valid branch-code characters',
+      );
+    }
+    final trimmedName = name.trim();
+    if (trimmedName.isEmpty || trimmedName.length > 120) {
+      throw SchemaException(
+        collection: 'branches',
+        documentId: documentId,
+        field: 'name',
+        message: 'must be a non-empty name of at most 120 characters',
+      );
+    }
+    if (displayOrder < 0) {
+      throw SchemaException(
+        collection: 'branches',
+        documentId: documentId,
+        field: 'displayOrder',
+        message: 'must be zero or greater',
+      );
+    }
     return {
-      'code': branchCode.trim(),
-      'codeNormalized': codeNormalized,
-      'name': branchName.trim(),
+      'code': normalizedCode,
+      'codeNormalized': normalizedCode,
+      'name': trimmedName,
       'isActive': isActive,
       'displayOrder': displayOrder,
       'createdAt': createdAt,
       'updatedAt': updatedAt,
     };
   }
+
+  static bool _isValidNormalizedCode(String value) =>
+      RegExp(r'^[A-Z0-9][A-Z0-9._-]{1,31}$').hasMatch(value);
 
   Map<String, dynamic> toMap() => toFirestore();
 

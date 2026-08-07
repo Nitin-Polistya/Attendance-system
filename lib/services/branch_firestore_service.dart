@@ -1,53 +1,25 @@
-import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:demo_app/models/branch_model.dart';
+import 'package:demo_app/repositories/branch_failures.dart';
+import 'package:demo_app/repositories/branch_repository.dart';
+import 'package:demo_app/repositories/firestore_branch_repository.dart';
 
+/// Compatibility adapter for screens that still consume branch reads.
+///
+/// New branch-management code must depend on [BranchRepository]. This adapter
+/// remains until the other branch dropdown consumers are migrated. Its old
+/// delete API now performs soft deactivation and never hard-deletes a record.
+@Deprecated('Use BranchRepository for new branch access.')
 class BranchFirestoreService {
-  final FirebaseFirestore _firestore = FirebaseFirestore.instance;
+  BranchFirestoreService({BranchRepository? repository})
+    : _repository = repository ?? FirestoreBranchRepository();
 
-  CollectionReference<Map<String, dynamic>> get _branchesRef =>
-      _firestore.collection('branches');
+  final BranchRepository _repository;
 
-  Stream<List<BranchModel>> getBranchesStream() {
-    return _branchesRef.orderBy('displayOrder').snapshots().map(
-          (snapshot) => snapshot.docs
-              .map((doc) => BranchModel.fromMap(doc.data(), doc.id))
-              .toList(),
-        );
-  }
+  Stream<List<BranchModel>> getBranchesStream() =>
+      _repository.watchBranches(includeInactive: true);
 
-  Stream<List<BranchModel>> getActiveBranchesStream() {
-    return _branchesRef
-        .where('isActive', isEqualTo: true)
-        .orderBy('displayOrder')
-        .snapshots()
-        .map(
-          (snapshot) => snapshot.docs
-              .map((doc) => BranchModel.fromMap(doc.data(), doc.id))
-              .toList(),
-        );
-  }
-
-  Future<bool> _isBranchCodeTaken(String branchCode, {String? excludeId}) async {
-    final query = await _branchesRef
-        .where('branchCode', isEqualTo: branchCode.trim().toUpperCase())
-        .get();
-
-    for (final doc in query.docs) {
-      if (doc.id != excludeId) return true;
-    }
-    return false;
-  }
-
-  Future<bool> _isBranchNameTaken(String branchName, {String? excludeId}) async {
-    final query = await _branchesRef
-        .where('branchName', isEqualTo: branchName.trim())
-        .get();
-
-    for (final doc in query.docs) {
-      if (doc.id != excludeId) return true;
-    }
-    return false;
-  }
+  Stream<List<BranchModel>> getActiveBranchesStream() =>
+      _repository.watchBranches();
 
   Future<void> addBranch({
     required String branchName,
@@ -55,31 +27,14 @@ class BranchFirestoreService {
     required int displayOrder,
     bool isActive = true,
   }) async {
-    final cleanedName = branchName.trim();
-    final cleanedCode = branchCode.trim().toUpperCase();
-
-    if (cleanedName.isEmpty || cleanedCode.isEmpty) {
-      throw Exception('Branch name and code are required.');
+    final branch = await _repository.createBranch(
+      code: branchCode,
+      name: branchName,
+      displayOrder: displayOrder,
+    );
+    if (!isActive) {
+      await _repository.setBranchActive(branchId: branch.id, isActive: false);
     }
-
-    final codeTaken = await _isBranchCodeTaken(cleanedCode);
-    if (codeTaken) {
-      throw Exception('Branch code already exists.');
-    }
-
-    final nameTaken = await _isBranchNameTaken(cleanedName);
-    if (nameTaken) {
-      throw Exception('Branch name already exists.');
-    }
-
-    await _branchesRef.add({
-      'branchName': cleanedName,
-      'branchCode': cleanedCode,
-      'isActive': isActive,
-      'displayOrder': displayOrder,
-      'createdAt': FieldValue.serverTimestamp(),
-      'updatedAt': FieldValue.serverTimestamp(),
-    });
   }
 
   Future<void> updateBranch({
@@ -89,77 +44,29 @@ class BranchFirestoreService {
     required int displayOrder,
     required bool isActive,
   }) async {
-    final cleanedName = branchName.trim();
-    final cleanedCode = branchCode.trim().toUpperCase();
+    final current = await _repository.getById(docId);
+    if (current == null) throw const BranchNotFoundFailure();
 
-    if (cleanedName.isEmpty || cleanedCode.isEmpty) {
-      throw Exception('Branch name and code are required.');
+    await _repository.updateBranch(
+      branchId: docId,
+      code: branchCode,
+      name: branchName,
+      displayOrder: displayOrder,
+    );
+    if (current.isActive != isActive) {
+      await _repository.setBranchActive(branchId: docId, isActive: isActive);
     }
-
-    final codeTaken = await _isBranchCodeTaken(cleanedCode, excludeId: docId);
-    if (codeTaken) {
-      throw Exception('Branch code already exists.');
-    }
-
-    final nameTaken = await _isBranchNameTaken(cleanedName, excludeId: docId);
-    if (nameTaken) {
-      throw Exception('Branch name already exists.');
-    }
-
-    await _branchesRef.doc(docId).update({
-      'branchName': cleanedName,
-      'branchCode': cleanedCode,
-      'displayOrder': displayOrder,
-      'isActive': isActive,
-      'updatedAt': FieldValue.serverTimestamp(),
-    });
   }
 
   Future<void> toggleBranchStatus({
     required String docId,
     required bool currentStatus,
-  }) async {
-    await _branchesRef.doc(docId).update({
-      'isActive': !currentStatus,
-      'updatedAt': FieldValue.serverTimestamp(),
-    });
-  }
+  }) => _repository.setBranchActive(branchId: docId, isActive: !currentStatus);
 
-  Future<void> deleteBranch(String docId) async {
-    final students = await _firestore
-        .collection('students')
-        .where('branch', isEqualTo: docId)
-        .limit(1)
-        .get();
+  /// Deprecated compatibility behavior: delete means soft deactivation.
+  Future<void> deleteBranch(String docId) =>
+      _repository.setBranchActive(branchId: docId, isActive: false);
 
-    final subjects = await _firestore
-        .collection('subjects')
-        .where('branch', isEqualTo: docId)
-        .limit(1)
-        .get();
-
-    final timetable = await _firestore
-        .collection('timetable')
-        .where('branch', isEqualTo: docId)
-        .limit(1)
-        .get();
-
-    if (students.docs.isNotEmpty ||
-        subjects.docs.isNotEmpty ||
-        timetable.docs.isNotEmpty) {
-      throw Exception(
-        'This branch is already used in students, subjects, or timetable. Deactivate it instead of deleting.',
-      );
-    }
-
-    await _branchesRef.doc(docId).delete();
-  }
-
-  Future<int> getActiveBranchesCount() async {
-    final snapshot = await _branchesRef
-        .where('isActive', isEqualTo: true)
-        .get();
-
-    return snapshot.docs.length;
-  }
+  Future<int> getActiveBranchesCount() async =>
+      (await _repository.watchBranches().first).length;
 }
